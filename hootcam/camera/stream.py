@@ -5,6 +5,7 @@ import time
 
 import cv2
 
+from ..processing.effects import DEFAULT_EFFECTS, EffectRenderer
 from ..processing.metrics import PerformanceMonitor
 from .source import open_source
 
@@ -13,11 +14,14 @@ class CameraStream:
     """Read a source in a background thread and share the latest JPEG frame.
 
     One capture is shared by all viewers, so a second browser does not open
-    the device again. close() stops the thread and releases the device.
+    the device again. Effects, detection, the snapshot buffer and the video
+    recorder all run inside this one thread, so the live picture and the saved
+    files show exactly the same image.
     """
 
     def __init__(self, source, pipeline, width, height, fps, jpeg_quality,
-                 max_failures=30, monitor=None):
+                 max_failures=30, monitor=None, effects=None, tracking=None,
+                 media=None):
         self.source = source
         self.pipeline = pipeline
         self.width = width
@@ -26,6 +30,10 @@ class CameraStream:
         self.jpeg_quality = jpeg_quality
         self.max_failures = max_failures
         self.monitor = monitor or PerformanceMonitor()
+        self._effects = effects
+        self._tracking = tracking
+        self._media = media
+        self._renderer = EffectRenderer()
 
         self._capture = None
         self._kind = "camera"
@@ -37,8 +45,10 @@ class CameraStream:
         self._jpeg = None
         self._frame_id = 0
         self._error = None
-        self._stats = {"faces": 0, "pose": False}
+        self._stats = {"faces": 0, "pose": False, "landmarks": False, "tracking": True}
         self._viewers = 0
+        self._last_frame = None
+        self._recorder = None
 
     # -- lifecycle ---------------------------------------------------------
     def start(self):
@@ -92,8 +102,8 @@ class CameraStream:
                         failures += 1
                         if failures >= self.max_failures:
                             self._set_error(
-                                "The camera stopped sending frames. Check the "
-                                "connection and reload the page."
+                                "The camera stopped sending frames. HootCam "
+                                "will reconnect by itself when it comes back."
                             )
                             return
                         time.sleep(0.1)
@@ -101,7 +111,11 @@ class CameraStream:
                     failures = 0
                     self.monitor.record_capture()
 
+                    if self._effects is not None:
+                        frame = self._renderer.apply(frame, self._effects.data)
+
                     frame, stats = self.pipeline.process(frame)
+
                     encoded, jpeg = cv2.imencode(
                         ".jpg",
                         frame,
@@ -116,7 +130,10 @@ class CameraStream:
                         self._jpeg = jpeg.tobytes()
                         self._frame_id += 1
                         self._stats = stats
+                        self._last_frame = frame
                         self._condition.notify_all()
+
+                    self._feed_recorder(frame)
 
                     remaining = frame_interval - (time.perf_counter() - started)
                     if remaining > 0:
@@ -126,11 +143,29 @@ class CameraStream:
         finally:
             self._release()
 
+    def _feed_recorder(self, frame):
+        recorder = self._recorder
+        if recorder is None or not recorder.active:
+            return
+        recorder.submit(frame)
+        if recorder.limit_reached:
+            self._recorder = None
+            try:
+                recorder.stop()
+            except Exception:
+                pass
+
     def close(self):
-        """Stop the reader thread and release the device."""
+        """Stop the recorder, the reader thread, and release the device."""
         self._stop.set()
         with self._condition:
             self._condition.notify_all()
+        recorder, self._recorder = self._recorder, None
+        if recorder is not None and recorder.active:
+            try:
+                recorder.stop()
+            except Exception:
+                pass
         if self._thread is not None and self._thread.is_alive():
             self._thread.join(timeout=2.0)
         self._release()
@@ -156,6 +191,15 @@ class CameraStream:
         with self._condition:
             return self._viewers
 
+    @property
+    def running(self):
+        with self._condition:
+            return bool(
+                self._thread is not None
+                and self._thread.is_alive()
+                and not self._error
+            )
+
     def status(self):
         performance = self.monitor.snapshot(self._source_fps)
         with self._condition:
@@ -166,15 +210,72 @@ class CameraStream:
                     and not self._error
                 ),
                 "fps": performance["detection_fps"],
-                "faces": self._stats["faces"],
-                "pose": self._stats["pose"],
+                "faces": self._stats.get("faces", 0),
+                "pose": bool(self._stats.get("pose")),
+                "landmarks": bool(self._stats.get("landmarks")),
                 "error": self._error,
                 "source": str(self.source),
                 "source_kind": self._kind,
                 "resolution": list(self._size),
                 "viewers": self._viewers,
                 "performance": performance,
+                "effects": dict(self._effects.data) if self._effects else None,
+                "tracking": dict(self._tracking.data) if self._tracking else None,
+                "recording": self.recording_status(),
             }
+
+    # -- snapshots and recording -------------------------------------------
+    def snapshot(self):
+        """Save the current picture and return its gallery item."""
+        with self._condition:
+            frame = self._last_frame
+            error = self._error
+        if error:
+            raise RuntimeError(error)
+        if frame is None:
+            raise RuntimeError("Wait for the first camera frame, then try again.")
+        if self._media is None:
+            raise RuntimeError("No media folder is set.")
+        item = self._media.save_jpeg(frame)
+        if item is None:
+            raise RuntimeError(
+                "Could not save the snapshot. Check the media folder in Settings."
+            )
+        return item
+
+    def start_recording(self):
+        if not self.running:
+            raise RuntimeError("The camera is not running. Reconnect it first.")
+        if self._media is None:
+            raise RuntimeError("No media folder is set.")
+        recorder = self._recorder
+        if recorder is not None and recorder.active:
+            raise RuntimeError("A recording is already running.")
+        recorder = self._media.recorder(self._size, self.fps)
+        if not recorder.start():
+            raise RuntimeError(recorder.error or "Cannot start recording.")
+        self._recorder = recorder
+        return recorder.info()
+
+    def stop_recording(self):
+        recorder, self._recorder = self._recorder, None
+        if recorder is None:
+            raise RuntimeError("No recording is running.")
+        return recorder.stop()
+
+    def recording_status(self):
+        recorder = self._recorder
+        if recorder is None:
+            return {
+                "active": False,
+                "name": None,
+                "seconds": 0.0,
+                "frames": 0,
+                "dropped": 0,
+                "fps": float(self.fps or 0),
+                "limit_seconds": 1800.0,
+            }
+        return recorder.info()
 
     # -- streaming ---------------------------------------------------------
     def frames(self):

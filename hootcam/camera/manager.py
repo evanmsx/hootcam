@@ -9,6 +9,8 @@ from .settings import ALLOWED_RESOLUTIONS, MAX_FPS, MIN_FPS
 from .stream import CameraStream
 
 DEVICE_CACHE_SECONDS = 30.0
+RETRY_FIRST = 2.0
+RETRY_MAX = 15.0
 
 
 class CameraManager:
@@ -16,14 +18,19 @@ class CameraManager:
 
     The camera stops again after IDLE_TIMEOUT seconds without a request and
     without a connected viewer, so a closed tab does not keep the camera on.
+    When the device disappears the manager retries on its own, with a short
+    backoff, so plugging the camera back in is enough to recover.
     """
 
     def __init__(self, config, pipeline_factory=Pipeline, clock=time.monotonic,
-                 device_probe=None):
+                 device_probe=None, effects=None, tracking=None, media=None):
         self._config = dict(config)
         self._pipeline_factory = pipeline_factory
         self._device_probe = device_probe or list_cameras
         self._clock = clock
+        self._effects = effects
+        self._tracking = tracking
+        self._media = media
         self._idle_timeout = float(self._config.get("IDLE_TIMEOUT") or 0)
         self._camera = None
         self._last_use = 0.0
@@ -32,14 +39,27 @@ class CameraManager:
         self._janitor = None
         self._devices = None
         self._devices_at = 0.0
+        self._retry_at = 0.0
+        self._retry_delay = 0.0
 
     # -- camera ------------------------------------------------------------
     def get(self):
+        stale = None
         with self._lock:
             self._last_use = self._clock()
-            if self._camera is None:
-                self._camera = self._create()
             camera = self._camera
+            if (
+                camera is not None
+                and camera.error
+                and self._clock() >= self._retry_at
+            ):
+                stale = camera
+                self._camera = camera = None
+            if camera is None:
+                camera = self._create()
+                self._camera = camera
+        if stale is not None:
+            stale.close()
         self._start_janitor()
         return camera
 
@@ -49,6 +69,7 @@ class CameraManager:
         pipeline = self._pipeline_factory(
             confidence=config["DETECTION_CONFIDENCE"],
             max_side=config["DETECTION_MAX_SIDE"],
+            live=self._tracking,
         )
         camera = CameraStream(
             source=config["CAMERA_SOURCE"],
@@ -58,8 +79,17 @@ class CameraManager:
             fps=config["TARGET_FPS"],
             jpeg_quality=config["JPEG_QUALITY"],
             max_failures=config["MAX_READ_FAILURES"],
+            effects=self._effects,
+            tracking=self._tracking,
+            media=self._media,
         )
         camera.start()
+        if camera.error:
+            self._retry_delay = min(max(RETRY_FIRST, self._retry_delay * 2), RETRY_MAX)
+            self._retry_at = self._clock() + self._retry_delay
+        else:
+            self._retry_delay = 0.0
+            self._retry_at = 0.0
         return camera
 
     @property
@@ -109,13 +139,64 @@ class CameraManager:
             )
             if fresh and not force:
                 return self._devices
-        devices = self._device_probe()
+        devices = self._probe_devices()
         with self._lock:
             self._devices = devices
             self._devices_at = self._clock()
         return devices
 
+    def _probe_devices(self):
+        """Probe every index except the one the live camera already owns."""
+        source = str(self._config.get("CAMERA_SOURCE", ""))
+        skip = int(source) if source.isdigit() else None
+        try:
+            return self._device_probe(skip=skip)
+        except TypeError:
+            return self._device_probe()
+
+    def set_media_dir(self, folder):
+        with self._lock:
+            config = dict(self._config)
+            config["MEDIA_DIR"] = str(folder)
+            self._config = config
+
+    # -- snapshots and recording -------------------------------------------
+    def snapshot(self):
+        return self.get().snapshot()
+
+    def start_recording(self):
+        return self.get().start_recording()
+
+    def stop_recording(self):
+        camera = self._camera
+        if camera is None:
+            raise RuntimeError("No recording is running.")
+        return camera.stop_recording()
+
+    def recording_status(self):
+        with self._lock:
+            camera = self._camera
+        return camera.recording_status() if camera is not None else {
+            "active": False,
+            "name": None,
+            "seconds": 0.0,
+            "frames": 0,
+            "dropped": 0,
+            "fps": 0.0,
+            "limit_seconds": 1800.0,
+        }
+
     # -- idle --------------------------------------------------------------
+    @property
+    def idle_timeout(self):
+        return self._idle_timeout
+
+    def set_idle_timeout(self, seconds):
+        with self._lock:
+            self._idle_timeout = max(0.0, float(seconds or 0))
+        if self._idle_timeout > 0:
+            self._start_janitor()
+
     def close_if_idle(self):
         """Stop the camera when nobody used it for a while. True if it stopped."""
         with self._lock:
@@ -123,6 +204,9 @@ class CameraManager:
             if camera is None or self._idle_timeout <= 0:
                 return False
             if camera.viewers > 0:
+                return False
+            if camera.recording_status().get("active"):
+                # A recording keeps the camera alive, even with no viewer.
                 return False
             if self._clock() - self._last_use < self._idle_timeout:
                 return False

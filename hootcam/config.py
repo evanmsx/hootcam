@@ -54,6 +54,15 @@ def parse_resolution(text):
         return DEFAULT_RESOLUTION
 
 
+def default_data_dir(env=None):
+    """Folder for settings and thumbnails, next to the application code."""
+    env = os.environ if env is None else env
+    override = _text(env, "HOOTCAM_DATA_DIR")
+    if override:
+        return Path(override).expanduser()
+    return Path(__file__).resolve().parent.parent / "data"
+
+
 def default_media_dir(env=None):
     """Folder for recordings and snapshots: Videos/HootCam in the home folder."""
     env = os.environ if env is None else env
@@ -85,4 +94,8 @@ def load_config(env=None):
         "DETECTION_CONFIDENCE": _float(env, "HOOTCAM_CONFIDENCE", 0.5),
         "DETECTION_MAX_SIDE": DEFAULT_DETECTION_MAX_SIDE,
         "MEDIA_DIR": str(default_media_dir(env)),
+        # Settings file and thumbnail cache. Never inside the media folder.
+        "DATA_DIR": str(default_data_dir(env)),
+        "SETTINGS_PATH": str(default_data_dir(env) / "settings.json"),
+        "PERSIST_SETTINGS": True,
     }

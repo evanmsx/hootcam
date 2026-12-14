@@ -21,11 +21,26 @@ def test_pipeline_detects_on_a_blank_frame():
     with Pipeline(confidence=0.5, max_side=320) as pipeline:
         result, stats = pipeline.process(frame)
     assert result.shape == (240, 320, 3)
-    assert stats == {"faces": 0, "pose": False}
+    assert stats["faces"] == 0
+    assert stats["pose"] is False
+    assert stats["landmarks"] is False
+    assert stats["tracking"] is True
 
 
 def test_pipeline_can_process_more_than_one_frame():
     with Pipeline(confidence=0.5, max_side=320) as pipeline:
         first = pipeline.process(np.zeros((120, 160, 3), np.uint8))[1]
         second = pipeline.process(np.zeros((120, 160, 3), np.uint8))[1]
-    assert first == second == {"faces": 0, "pose": False}
+    assert first == second
+    assert first["faces"] == 0 and first["pose"] is False
+
+
+def test_pipeline_can_turn_tracking_off_without_a_restart():
+    from hootcam.state import LiveState
+    from hootcam.tracking.settings import default_tracking
+
+    live = LiveState(default_tracking())
+    with Pipeline(confidence=0.5, max_side=320, live=live) as pipeline:
+        assert pipeline.process(np.zeros((120, 160, 3), np.uint8))[1]["tracking"] is True
+        live.update({"enabled": False})
+        assert pipeline.process(np.zeros((120, 160, 3), np.uint8))[1]["tracking"] is False

@@ -1,11 +1,14 @@
-"""Browser routes, split by job: pages, stream, status, JSON controls."""
+"""Register every blueprint on the app."""
 
-from .api import bp as api_bp
-from .pages import bp as pages_bp
-from .status import bp as status_bp
-from .stream import bp as video_bp
+from . import api, media, pages, status, stream
 
 
 def register_blueprints(app):
-    for blueprint in (pages_bp, video_bp, status_bp, api_bp):
+    for blueprint in (
+        pages.bp,
+        stream.bp,
+        status.bp,
+        api.bp,
+        media.bp,
+    ):
         app.register_blueprint(blueprint)

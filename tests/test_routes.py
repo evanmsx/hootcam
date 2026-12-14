@@ -16,9 +16,17 @@ def test_index_page_renders(client):
 
 def test_page_has_every_section(client):
     body = client.get("/").get_data(as_text=True)
-    for section in ("home", "camera", "effects", "tracking", "ai", "gallery", "settings"):
-        assert f'data-section="{section}"' in body
-        assert f'id="panel-{section}"' in body
+    for section in (
+        "home",
+        "camera",
+        "effects",
+        "tracking",
+        "gallery",
+        "settings",
+        "about",
+    ):
+        assert f'data-view="{section}"' in body
+        assert f'id="view-{section}"' in body
 
 
 def test_page_has_the_working_controls(client):
@@ -31,6 +39,7 @@ def test_page_has_the_working_controls(client):
         "apply-camera",
         "scan-devices",
         "camera-errors",
+        "veil-reconnect",
         "perf-capture",
         "perf-detect",
         "perf-frame",
@@ -43,9 +52,28 @@ def test_page_has_the_working_controls(client):
         assert f'id="{element_id}"' in body
 
 
-def test_placeholder_sections_say_they_are_not_built(client):
+def test_page_has_the_studio_controls(client):
     body = client.get("/").get_data(as_text=True)
-    assert body.count("Not built yet") >= 4
+    for element_id in (
+        "fx-brightness",
+        "fx-grayscale",
+        "tracking-landmarks",
+        "tracking-confidence",
+        "gallery-grid",
+        "media-dir",
+        "btn-record",
+        "btn-snapshot",
+        "rec-pill",
+        "confirm-dialog",
+        "player-dialog",
+    ):
+        assert f'id="{element_id}"' in body
+    assert "Not built yet" not in body
+
+
+def test_preview_lives_outside_the_switching_views(client):
+    body = client.get("/").get_data(as_text=True)
+    assert body.index('id="stream"') < body.index('id="view-home"')
 
 
 def test_stylesheet_is_served(client):

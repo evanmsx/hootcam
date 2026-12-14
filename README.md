@@ -1,11 +1,11 @@
-# hootcam
+# HootCam Studio 2.0
 
-Webcam streaming app. It shows face boxes and pose landmarks on a live video
-stream in the browser.
+A local webcam studio for Windows, Linux and macOS. It shows a live picture
+with face boxes and pose landmarks, applies colour effects, saves photos and
+videos, and keeps the camera running while you move between pages.
 
-Face detection and pose estimation use MediaPipe 0.10.21 with the legacy
-Solutions API (Path A). All work happens on the CPU, so a laptop with Intel
-UHD 620 graphics is enough. Object detection is not part of this version.
+Everything runs on the CPU with OpenCV and MediaPipe 0.10.21. There is no
+PyTorch, no CUDA and no cloud service, so an Intel UHD 620 laptop is enough.
 
 ## Requirements
 
@@ -45,7 +45,7 @@ Linux or macOS:
 ./run.sh
 ```
 
-Open <http://localhost:5000>. Press Ctrl+C in the terminal to stop.
+Open <http://127.0.0.1:5000>. Press Ctrl+C in the terminal to stop.
 
 The server listens on `127.0.0.1` only. Other computers cannot open it.
 
@@ -67,16 +67,63 @@ run.bat
 A video file works too: `HOOTCAM_CAMERA=C:\videos\clip.mp4 ./run.sh`. The clip
 repeats when it ends.
 
-## Tests
+## The studio
 
-Tests need no webcam. They use a short generated video and a test pattern.
+- **Home**: live numbers, the three studio tools, the newest captures and the
+  keyboard shortcuts.
+- **Camera**: device list, resolution, frame rate, a restart button and a
+  reconnect button. The server checks every value before it restarts the
+  camera. A failed camera shows the reason and a "Use test pattern" button,
+  and the server retries on its own every few seconds.
+- **Effects**: brightness, contrast, saturation, temperature, blur,
+  sharpening, grayscale, sepia and mirror, with seven presets and a reset.
+  Every effect changes the live picture, the snapshot and the recording.
+- **Tracking**: face boxes, pose landmarks, face mesh landmarks, a confidence
+  slider and a fast or full pose model. Tracking can be switched off to save
+  CPU; effects keep working.
+- **Gallery**: photos and recordings with thumbnails, file size, date, size in
+  pixels and length. A recording plays in the page. Delete asks first. "Show
+  in folder" opens the file in the system file manager.
+- **Settings**: media folder, idle timeout, preview fit, reduce motion and
+  restore defaults.
+- **About**: versions of Python, OpenCV, MediaPipe and Flask, uptime, the
+  settings file path and the known limits.
 
-```
-venv/Scripts/python -m pip install -r requirements-dev.txt   (Windows)
-venv/bin/python -m pip install -r requirements-dev.txt       (Linux, macOS)
+The camera picture is one element that is never removed, so switching pages
+does not stop or restart the stream. One capture thread serves every viewer.
 
-venv/Scripts/python -m pytest
-```
+### Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `1` to `7` | Switch page |
+| `S` | Save a snapshot |
+| `R` | Start or stop recording |
+| `E` | Effects on or off |
+| `M` | Mirror the picture |
+| `F` | Full screen preview |
+
+## Recordings
+
+A recording is a WebM file with VP8 video, so Edge, Chrome and Firefox play it
+in the gallery. If the OpenCV build on your machine cannot encode WebM, the
+recorder writes MJPG inside AVI instead; VLC plays that, a browser cannot, and
+the gallery says so.
+
+There is no audio track. OpenCV cannot capture sound, and HootCam does not ship
+an audio tool.
+
+A recording keeps the camera alive when the page is closed, and stops itself
+after 30 minutes.
+
+## Settings and files
+
+- Settings are saved in `data/settings.json` next to the application, and are
+  loaded again at the next start. A broken file is ignored, not fatal.
+- Thumbnails are cached in `data/thumbs`.
+- Photos and videos go to `%USERPROFILE%\Videos\HootCam` by default. Change it
+  in Settings, or with `HOOTCAM_MEDIA_DIR`.
+- Camera choices are saved too: source, resolution and frame rate.
 
 ## Configuration
 
@@ -90,45 +137,43 @@ Change these environment variables. The defaults work on a normal laptop.
 | `HOOTCAM_RESOLUTION` | `1280x720` | Capture size |
 | `HOOTCAM_FPS` | `24` | Target frame rate |
 | `HOOTCAM_JPEG_QUALITY` | `80` | Stream image quality, 1 to 100 |
-| `HOOTCAM_CONFIDENCE` | `0.5` | Minimum detection confidence, 0 to 1 |
+| `HOOTCAM_CONFIDENCE` | `0.5` | Starting detection confidence |
 | `HOOTCAM_MEDIA_DIR` | `Videos\HootCam` | Folder for recordings and snapshots |
+| `HOOTCAM_DATA_DIR` | `data` | Folder for the settings file and thumbnail cache |
 | `HOOTCAM_IDLE_TIMEOUT` | `15` | Stop the camera after this many seconds with no viewer. `0` keeps it on |
 | `HOOTCAM_DEBUG` | off | Set to `1` for Flask debug mode |
 | `HOOTCAM_SECRET_KEY` | `dev-only-change-me` | Flask secret key |
 
 Example: `HOOTCAM_CAMERA=1 ./run.sh` uses the second camera.
 
-Detection always runs on a small copy (longest side 640), so a smaller
-capture size mainly saves encoding time. On a slow laptop, try
-`HOOTCAM_RESOLUTION=960x540` and `HOOTCAM_FPS=15`.
+Detection runs on a small copy (longest side 640), so a smaller capture size
+mainly saves encoding time. On a slow laptop, try `HOOTCAM_RESOLUTION=960x540`
+and `HOOTCAM_FPS=15`.
 
 ## Endpoints
 
 | Path | Purpose |
 | --- | --- |
 | `/` | Browser page |
-| `/video` | JPEG stream (MJPEG) with the detection overlay |
-| `/video_feed` | The same stream, kept for old links |
-| `/status` | JSON: camera state, face count, pose found, error, performance |
-| `/api/settings` | Current camera settings and the allowed values |
+| `/video`, `/video_feed` | JPEG stream (MJPEG) with the overlays |
+| `/status` | Camera state, detection counts, recording state, performance |
+| `/api/settings` | Camera, effects, tracking, appearance, storage, performance |
 | `/api/devices` | Camera indexes 0–4 and whether each gives frames |
-| `POST /api/camera` | Change source, resolution or frame rate. The camera restarts |
+| `POST /api/camera` | Change source, resolution or frame rate. Restarts the camera |
+| `POST /api/effects` | Change one or more effect values |
+| `POST /api/tracking` | Change tracking options |
+| `POST /api/preferences` | Change the media folder, idle timeout or appearance |
+| `POST /api/settings/reset` | Restore the default effects, tracking and preferences |
+| `POST /api/snapshot` | Save the current picture as a JPEG |
+| `POST /api/recording` | `{"action": "start"}` or `{"action": "stop"}` |
+| `GET /api/media` | List photos and videos in the media folder |
+| `GET /api/media/<name>/thumb` | JPEG thumbnail, made on first request |
+| `DELETE /api/media/<name>` | Delete one file |
+| `POST /api/media/reveal` | Open a file or the media folder in the file manager |
+| `GET /media/file/<name>` | The full photo or video, with range requests |
+| `GET /api/health` | Versions, uptime and paths |
 
-## Studio interface
-
-The page has a left navigation, a live preview in the middle and a properties
-panel on the right.
-
-- **Home**: live numbers and the stream buttons.
-- **Camera**: device list, resolution, frame rate, and an apply button. The
-  server checks every value before it restarts the camera. A camera that gives
-  no frames shows a clear message and a “Use test pattern” button.
-- **Settings**: read-only server facts.
-- **Effects, Tracking, AI, Gallery**: marked “Not built yet”. They hold no
-  working controls.
-
-The layout fits a 1366×768 laptop. Below 1180 px wide the properties panel
-moves under the preview. Below 820 px the navigation becomes a top bar.
+`POST` requests from another site are refused, and a body over 4 KB is refused.
 
 ## Performance numbers
 
@@ -139,7 +184,7 @@ moves under the preview. Below 820 px the navigation becomes a top bar.
 | --- | --- |
 | `capture_fps` | Frames read from the camera each second |
 | `detection_fps` | Frames fully processed and sent each second |
-| `frame_ms` | Average time to detect and encode one frame |
+| `frame_ms` | Average time to detect, encode and queue one frame |
 | `source_fps` | Frame rate the camera reports |
 | `dropped_fps` | Estimate of source frames that did not reach the page |
 | `late_frames` | Frames slower than the target frame rate, so the picture stutters |
@@ -149,33 +194,43 @@ moves under the preview. Below 820 px the navigation becomes a top bar.
 On Windows, HootCam asks the camera for MJPG at the chosen size and keeps a
 one-frame buffer, to cut latency. Not every driver obeys these settings.
 
-## Troubleshooting
+## Tests
 
-- **"No camera found"**: close other apps that use the camera (Teams, Zoom,
-  OBS). On Windows, check Settings > Privacy > Camera. Try
-  `HOOTCAM_CAMERA=1`. Then reload the page.
-- **No picture after starting**: open <http://localhost:5000>, not the `https`
-  address. Check the terminal for a printed error.
-- **Slow or jumpy video**: open `/status` and read `frame_ms`, `late_frames`
-  and `cpu_percent`. Then try `HOOTCAM_RESOLUTION=960x540` and
-  `HOOTCAM_FPS=15`. Run only one browser tab with the stream.
-- **Linux server with no display**: OpenCV needs two system libraries. Run
-  `sudo apt install libgl1 libglib2.0-0`. A normal desktop does not need this.
-- **Install fails on Python 3.13**: use Python 3.12.
+Tests need no webcam. They use a short generated video, the test pattern and
+stub trackers.
+
+```
+venv/Scripts/python -m pip install -r requirements-dev.txt   (Windows)
+venv/bin/python -m pip install -r requirements-dev.txt       (Linux, macOS)
+
+venv/Scripts/python -m pytest
+```
+
+## Known limits
+
+- Video only. A recording has no audio track.
+- Object detection, background replacement and gesture recognition are not
+  included: they need model files that are not installed.
+- Camera names come from OpenCV, so they show as Camera 0 to Camera 4.
+- The camera picture is a JPEG stream. It is not a WebRTC call.
+- HootCam has no sign-in. Keep it on `127.0.0.1` unless you trust everyone on
+  your network.
 
 ## Project layout
 
 ```
 app.py                  Entry point (keeps run.sh and run.bat working)
 hootcam/
-  __init__.py           App factory: config, camera manager, routes
-  config.py             Settings (environment variables + defaults)
-  camera/               Opening a source, the capture thread, the manager
-  processing/           Frame helpers and the detection pipeline
-  tracking/             Face and pose trackers, drawing helpers
-  web/                  Routes, page template, page script
-    templates/          Browser page
-    static/             Page script
+  __init__.py           App factory: config, studio, routes
+  config.py             Settings from environment variables
+  studio.py             Camera, effects, tracking, media and persistence
+  state.py              Live settings shared with the capture thread
+  settings_store.py     JSON settings file
+  camera/               Source, capture thread, manager, device probe
+  processing/           Effects, frame helpers, detection pipeline, metrics
+  tracking/             Face, pose and face mesh trackers
+  media/                Recorder and media library
+  web/                  Routes, page template, page script, stylesheet
 requirements.txt        Pinned CPU-only dependencies
 requirements-dev.txt    pytest, only for running the tests
 tests/                  Tests that need no webcam

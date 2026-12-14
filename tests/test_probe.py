@@ -38,6 +38,30 @@ def test_probe_rejects_a_device_that_gives_no_frame():
     assert [device["available"] for device in devices] == [False, False]
 
 
+def test_probe_marks_the_active_index_without_opening_it():
+    opened = []
+
+    class Capture:
+        def isOpened(self):
+            return True
+
+        def read(self):
+            return True, object()
+
+        def release(self):
+            pass
+
+    def opener(index):
+        opened.append(index)
+        return Capture()
+
+    devices = list_cameras(max_index=1, opener=opener, skip=0)
+
+    assert opened == [1]
+    assert devices[0] == {"index": 0, "available": True, "active": True}
+    assert devices[1]["available"] is True
+
+
 def test_probe_survives_a_driver_error():
     def opener(index):
         raise RuntimeError("driver error")
