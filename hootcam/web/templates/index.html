@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HootCam Studio</title>
+  <title>HootCam — Night Studio</title>
   <link rel="stylesheet" href="/static/studio.css">
 </head>
 <body>
@@ -11,81 +11,87 @@
     <aside class="sidebar" aria-label="Main navigation">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h7A2.5 2.5 0 0 1 16 8.5v7A2.5 2.5 0 0 1 13.5 18h-7A2.5 2.5 0 0 1 4 15.5z"/>
-            <path d="M16 11l4-2.2v6.4L16 13z"/>
-            <circle cx="8" cy="12" r="1.6"/>
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M5 12c2.2-3.6 6.2-5.6 11-5.6S24.8 8.4 27 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="11.5" cy="19" r="4.2" stroke="currentColor" stroke-width="2"/>
+            <circle cx="20.5" cy="19" r="4.2" stroke="currentColor" stroke-width="2"/>
+            <circle cx="11.5" cy="19" r="1.3" fill="currentColor"/>
+            <circle cx="20.5" cy="19" r="1.3" fill="currentColor"/>
+            <path d="M16 22.5v3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           </svg>
         </span>
         <span class="brand-text">
           <strong>HootCam</strong>
-          <em>Studio</em>
+          <em>Night Studio</em>
         </span>
       </div>
 
       <nav class="nav" aria-label="Sections">
-        <button type="button" class="nav-item" data-view="home" aria-current="page">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M9.5 20.5v-6h5v6"/></svg>
-          <span>Home</span><kbd>1</kbd>
+        <button type="button" class="nav-item" data-view="studio" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5 12 5l8 8.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M9.5 20.5v-5.5h5v5.5"/></svg>
+          <span>Studio</span><kbd>1</kbd>
         </button>
         <button type="button" class="nav-item" data-view="camera">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h2l1.2-1.6h6.6L16.5 6h2A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h2l1.2-1.6h6.6L16.5 6h2A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
           <span>Camera</span><kbd>2</kbd>
         </button>
-        <button type="button" class="nav-item" data-view="effects">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/></svg>
-          <span>Effects</span><kbd>3</kbd>
+        <button type="button" class="nav-item" data-view="plumage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c3.4 0 6 2.6 6 6 0 4.2-3.7 6.7-6 11-2.3-4.3-6-6.8-6-11 0-3.4 2.6-6 6-6z"/><path d="M12 7v4.5M12 11.5l-2.2 2M12 11.5l2.2 2"/></svg>
+          <span>Plumage</span><kbd>3</kbd>
         </button>
-        <button type="button" class="nav-item" data-view="tracking">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></svg>
-          <span>Tracking</span><kbd>4</kbd>
+        <button type="button" class="nav-item" data-view="perch">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="6.5"/><circle cx="12" cy="10" r="2.2"/><path d="M5 20.5h14"/></svg>
+          <span>Perch</span><kbd>4</kbd>
         </button>
         <button type="button" class="nav-item" data-view="gallery">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17.5 4.8-4.3 3.4 3 2.4-2.2 4.4 4"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17.5 4.8-4.3 3.4 3 2.4-2.2 4.4 4"/></svg>
           <span>Gallery</span><kbd>5</kbd>
         </button>
         <button type="button" class="nav-item" data-view="settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 14.5a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9A1.7 1.7 0 0 0 10 4.1V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V10a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 14.5a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9A1.7 1.7 0 0 0 10 4.1V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V10a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
           <span>Settings</span><kbd>6</kbd>
         </button>
         <button type="button" class="nav-item" data-view="about">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/></svg>
           <span>About</span><kbd>7</kbd>
         </button>
       </nav>
 
-      <div class="camera-card" id="camera-card">
-        <div class="camera-card-head">
+      <div class="session-card" id="session-card">
+        <div class="session-head">
           <span class="status-dot" id="side-dot" aria-hidden="true"></span>
-          <span class="camera-card-title" id="side-state">Connecting</span>
+          <span class="session-state" id="side-state">Waking</span>
+          <span class="session-look" id="side-look">Bare</span>
         </div>
-        <p class="camera-card-source" id="side-source">Starting the camera…</p>
-        <dl class="camera-card-rows">
-          <div><dt>Resolution</dt><dd id="side-res">--</dd></div>
-          <div><dt>Frame rate</dt><dd id="side-fps">--</dd></div>
+        <p class="session-source" id="side-source">Starting the camera…</p>
+        <div class="light">
+          <div class="light-head"><span>Room light</span><span id="light-value">--</span></div>
+          <div class="light-track"><span class="light-fill" id="light-fill"></span></div>
+        </div>
+        <dl class="session-rows">
+          <div><dt>Picture</dt><dd id="side-res">--</dd></div>
+          <div><dt>Rate</dt><dd id="side-fps">--</dd></div>
           <div><dt>CPU</dt><dd id="side-cpu">--</dd></div>
         </dl>
       </div>
 
-      <p class="sidebar-foot">
-        <span id="app-version">HootCam 2.0</span>
-        <span class="dot-sep" aria-hidden="true">·</span>
-        <span>Local only</span>
-      </p>
+      <p class="sidebar-foot"><span id="app-version">HootCam 2.1</span><span class="dot-sep">·</span><span>Local only</span></p>
     </aside>
 
     <main class="main">
       <header class="toolbar">
         <div class="toolbar-title">
-          <h1 id="section-title">Home</h1>
-          <p id="section-sub">Live camera, performance and quick actions</p>
+          <p class="kicker" id="section-kicker">Night studio</p>
+          <h1 id="section-title">Studio</h1>
+          <p id="section-sub">The room, the light and the moment.</p>
         </div>
         <div class="toolbar-actions">
           <div class="chips" aria-label="Camera state">
-            <span class="chip" id="chip-live">starting</span>
+            <span class="chip" id="chip-live">waking</span>
             <span class="chip" id="chip-fps">-- fps</span>
             <span class="chip" id="chip-res">--</span>
             <span class="chip" id="chip-cpu">-- % CPU</span>
+            <span class="chip" id="chip-light">light --</span>
           </div>
           <button type="button" class="button" id="btn-snapshot" title="Save a snapshot (S)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h2l1.2-1.6h6.6L16.5 6h2A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
@@ -101,14 +107,16 @@
       <div class="content">
         <section class="stage-wrap" aria-label="Live camera preview">
           <div class="stage" id="stage">
-            <img id="stream" src="/video" alt="Live camera preview with face and pose overlays">
+            <img id="stream" src="/video" alt="Live camera preview">
+            <canvas class="overlay" id="overlay" aria-hidden="true"></canvas>
             <div class="stage-top">
               <span class="rec-pill" id="rec-pill" hidden><span class="rec-dot" aria-hidden="true"></span><span id="rec-time">00:00</span></span>
-              <span class="badge" id="badge">starting</span>
+              <span class="badge" id="badge">waking</span>
             </div>
+            <p class="perch-chip" id="perch-chip" hidden>Good perch.</p>
             <div class="veil" id="veil">
               <div class="spinner" id="veil-spinner" aria-hidden="true"></div>
-              <p id="veil-text">Starting camera…</p>
+              <p id="veil-text">Waking the camera…</p>
               <div class="veil-actions">
                 <button type="button" class="button" id="veil-reconnect" hidden>Reconnect</button>
                 <button type="button" class="button ghost" id="veil-action" hidden>Use test pattern</button>
@@ -120,7 +128,7 @@
                 <button type="button" class="icon-button" id="btn-mirror" title="Mirror the picture (M)" aria-pressed="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 7 4 12l4 5z"/><path d="M16 7l4 5-4 5z"/></svg>
                 </button>
-                <button type="button" class="icon-button" id="btn-fit" title="Switch between fit and fill" aria-pressed="false">
+                <button type="button" class="icon-button" id="btn-fit" title="Fit or fill the stage" aria-pressed="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
                 </button>
                 <button type="button" class="icon-button" id="btn-pip" title="Picture-in-Picture">
@@ -135,18 +143,18 @@
         </section>
 
         <div class="views">
-          <!-- Home -->
-          <section class="view" id="view-home">
+          <!-- Studio -->
+          <section class="view" id="view-studio">
             <div class="grid-4">
               <article class="card stat">
-                <p class="stat-label">Capture rate</p>
+                <p class="stat-label">Frame rate</p>
                 <p class="stat-value" id="perf-capture">--</p>
                 <p class="stat-note" id="perf-detect">detection --</p>
               </article>
               <article class="card stat">
                 <p class="stat-label">Frame time</p>
                 <p class="stat-value" id="perf-frame">--</p>
-                <p class="stat-note" id="perf-late">late frames --</p>
+                <p class="stat-note" id="perf-late">late --</p>
               </article>
               <article class="card stat">
                 <p class="stat-label">CPU</p>
@@ -154,58 +162,64 @@
                 <p class="stat-note" id="perf-dropped">dropped --</p>
               </article>
               <article class="card stat">
-                <p class="stat-label">Detection</p>
+                <p class="stat-label">In the room</p>
                 <p class="stat-value" id="home-faces">0 faces</p>
-                <p class="stat-note"><span id="home-pose">no pose</span> · <span id="home-landmarks">no landmarks</span></p>
+                <p class="stat-note"><span id="home-pose">no pose</span> · <span id="home-landmarks">no mesh</span></p>
               </article>
             </div>
+
+            <article class="card roost-card">
+              <header class="card-head roost-head">
+                <div>
+                  <h2>The Roost <span class="count" id="roost-count">0</span></h2>
+                  <p class="muted">A memory of this session. HootCam keeps one frame every few seconds, with the room light. Keep any frame you like.</p>
+                </div>
+                <span class="roost-age" id="roost-age">last few minutes</span>
+              </header>
+              <canvas class="light-graph" id="roost-light" height="46" aria-label="Room light over the session"></canvas>
+              <div class="roost-strip" id="roost-strip"></div>
+              <p class="empty" id="roost-empty">The roost fills as you sit here. Stay a moment.</p>
+            </article>
 
             <div class="grid-2">
               <article class="card">
                 <header class="card-head">
-                  <h2>Studio modes</h2>
-                  <p class="muted">Tools that change the live picture.</p>
+                  <h2>Three ways to work</h2>
+                  <p class="muted">Tools that change the room, the frame or the memory.</p>
                 </header>
                 <div class="mode-list">
-                  <button type="button" class="mode" data-go="effects">
-                    <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/></svg></span>
-                    <span><strong>Effects</strong><em>Colour, mood and detail</em></span>
+                  <button type="button" class="mode" data-go="plumage">
+                    <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c3.4 0 6 2.6 6 6 0 4.2-3.7 6.7-6 11-2.3-4.3-6-6.8-6-11 0-3.4 2.6-6 6-6z"/></svg></span>
+                    <span><strong>Plumage</strong><em>Named looks, not sliders</em></span>
                   </button>
-                  <button type="button" class="mode" data-go="tracking">
-                    <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></svg></span>
-                    <span><strong>Tracking</strong><em>Face boxes, pose and landmarks</em></span>
+                  <button type="button" class="mode" data-go="perch">
+                    <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="6.5"/><circle cx="12" cy="10" r="2.2"/><path d="M5 20.5h14"/></svg></span>
+                    <span><strong>Perch</strong><em>Quiet framing guidance</em></span>
                   </button>
                   <button type="button" class="mode" data-go="gallery">
-                    <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17.5 4.8-4.3 3.4 3 2.4-2.2 4.4 4"/></svg></span>
-                    <span><strong>Gallery</strong><em>Photos and recordings</em></span>
+                    <span class="mode-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17.5 4.8-4.3 3.4 3 2.4-2.2 4.4 4"/></svg></span>
+                    <span><strong>Gallery</strong><em>Photos, recordings and kept frames</em></span>
                   </button>
                 </div>
               </article>
 
               <article class="card">
                 <header class="card-head">
-                  <h2>Recent captures</h2>
-                  <p class="muted">The newest four files in your media folder.</p>
+                  <h2>Keys</h2>
+                  <p class="muted">The camera keeps running through all of it.</p>
                 </header>
-                <div class="recent" id="recent-grid"></div>
-                <p class="empty" id="recent-empty">No captures yet. Use Snapshot or Record in the toolbar.</p>
+                <div class="shortcuts">
+                  <span><kbd>1</kbd>–<kbd>7</kbd> Pages</span>
+                  <span><kbd>S</kbd> Snapshot</span>
+                  <span><kbd>R</kbd> Record</span>
+                  <span><kbd>P</kbd> Next plumage</span>
+                  <span><kbd>E</kbd> Effects on or off</span>
+                  <span><kbd>M</kbd> Mirror</span>
+                  <span><kbd>C</kbd> Coach on or off</span>
+                  <span><kbd>F</kbd> Full screen</span>
+                </div>
               </article>
             </div>
-
-            <article class="card">
-              <header class="card-head">
-                <h2>Keyboard shortcuts</h2>
-                <p class="muted">They work from any page. The camera keeps running.</p>
-              </header>
-              <div class="shortcuts">
-                <span><kbd>1</kbd>–<kbd>7</kbd> Switch page</span>
-                <span><kbd>S</kbd> Snapshot</span>
-                <span><kbd>R</kbd> Start or stop recording</span>
-                <span><kbd>E</kbd> Effects on or off</span>
-                <span><kbd>M</kbd> Mirror</span>
-                <span><kbd>F</kbd> Full screen preview</span>
-              </div>
-            </article>
           </section>
 
           <!-- Camera -->
@@ -213,8 +227,8 @@
             <div class="grid-2">
               <article class="card">
                 <header class="card-head">
-                  <h2>Device</h2>
-                  <p class="muted">HootCam opens one device and shares it with the page.</p>
+                  <h2>The eye</h2>
+                  <p class="muted">HootCam opens one device and shares it with every page.</p>
                 </header>
                 <label class="field">
                   <span>Camera source</span>
@@ -229,7 +243,7 @@
               <article class="card">
                 <header class="card-head">
                   <h2>Picture</h2>
-                  <p class="muted">A restart applies the new values. It stops a running recording.</p>
+                  <p class="muted">A restart applies the new values. It also stops a running recording.</p>
                 </header>
                 <div class="field-row">
                   <label class="field">
@@ -255,7 +269,7 @@
                 <div><dt>State</dt><dd id="camera-state">--</dd></div>
                 <div><dt>Device size</dt><dd id="camera-reported">--</dd></div>
                 <div><dt>Viewers</dt><dd id="camera-viewers">--</dd></div>
-                <div><dt>Stream format</dt><dd>MJPEG over HTTP, local only</dd></div>
+                <div><dt>Stream</dt><dd>MJPEG over HTTP, local only</dd></div>
               </dl>
               <div class="row">
                 <button type="button" class="button" id="reconnect-camera">Reconnect now</button>
@@ -264,87 +278,126 @@
             </article>
           </section>
 
-          <!-- Effects -->
-          <section class="view" id="view-effects" hidden>
+          <!-- Plumage -->
+          <section class="view" id="view-plumage" hidden>
             <article class="card">
               <header class="card-head with-switch">
                 <div>
-                  <h2>Live effects</h2>
-                  <p class="muted">Every change is applied to the camera picture, the snapshot and the recording.</p>
+                  <h2>Plumage</h2>
+                  <p class="muted">A plumage is one idea, not a pile of sliders. It carries tone, optics and texture together, and it arrives like a dimmer, not a switch.</p>
                 </div>
                 <label class="switch">
                   <input type="checkbox" id="effects-enabled" checked>
                   <span class="switch-track" aria-hidden="true"></span>
-                  <span class="switch-text">Enabled</span>
+                  <span class="switch-text">On</span>
                 </label>
               </header>
 
-              <div class="presets" role="group" aria-label="Effect presets">
-                <button type="button" class="preset" data-preset="original">Original</button>
-                <button type="button" class="preset" data-preset="vivid">Vivid</button>
-                <button type="button" class="preset" data-preset="warm">Warm</button>
-                <button type="button" class="preset" data-preset="cool">Cool</button>
-                <button type="button" class="preset" data-preset="mono">Mono</button>
-                <button type="button" class="preset" data-preset="soft">Soft</button>
-                <button type="button" class="preset" data-preset="cinema">Cinema</button>
-              </div>
+              <div class="look-grid" id="look-cards" role="group" aria-label="Plumages"></div>
 
-              <div class="slider-grid">
-                <label class="slider">
-                  <span class="slider-head"><span>Brightness</span><output id="fx-brightness-value">0</output></span>
-                  <input type="range" id="fx-brightness" min="-100" max="100" step="1" value="0">
-                </label>
-                <label class="slider">
-                  <span class="slider-head"><span>Contrast</span><output id="fx-contrast-value">0</output></span>
-                  <input type="range" id="fx-contrast" min="-100" max="100" step="1" value="0">
-                </label>
-                <label class="slider">
-                  <span class="slider-head"><span>Saturation</span><output id="fx-saturation-value">0</output></span>
-                  <input type="range" id="fx-saturation" min="-100" max="100" step="1" value="0">
-                </label>
-                <label class="slider">
-                  <span class="slider-head"><span>Temperature</span><output id="fx-temperature-value">0</output></span>
-                  <input type="range" id="fx-temperature" min="-100" max="100" step="1" value="0">
-                </label>
-                <label class="slider">
-                  <span class="slider-head"><span>Blur</span><output id="fx-blur-value">0</output></span>
-                  <input type="range" id="fx-blur" min="0" max="15" step="1" value="0">
-                </label>
-                <label class="slider">
-                  <span class="slider-head"><span>Sharpening</span><output id="fx-sharpen-value">0</output></span>
-                  <input type="range" id="fx-sharpen" min="0" max="100" step="1" value="0">
-                </label>
-              </div>
+              <div class="tailor">
+                <header class="card-head">
+                  <h2>Tailor</h2>
+                  <p class="muted">Small changes make a plumage your own. Moving a slider makes the look <em>custom</em>.</p>
+                </header>
+                <div class="slider-grid">
+                  <label class="slider">
+                    <span class="slider-head"><span>Brightness</span><output id="fx-brightness-value">0</output></span>
+                    <input type="range" id="fx-brightness" min="-100" max="100" step="1" value="0">
+                  </label>
+                  <label class="slider">
+                    <span class="slider-head"><span>Contrast</span><output id="fx-contrast-value">0</output></span>
+                    <input type="range" id="fx-contrast" min="-100" max="100" step="1" value="0">
+                  </label>
+                  <label class="slider">
+                    <span class="slider-head"><span>Saturation</span><output id="fx-saturation-value">0</output></span>
+                    <input type="range" id="fx-saturation" min="-100" max="100" step="1" value="0">
+                  </label>
+                  <label class="slider">
+                    <span class="slider-head"><span>Temperature</span><output id="fx-temperature-value">0</output></span>
+                    <input type="range" id="fx-temperature" min="-100" max="100" step="1" value="0">
+                  </label>
+                  <label class="slider">
+                    <span class="slider-head"><span>Shadow lift</span><output id="fx-lift-value">0</output></span>
+                    <input type="range" id="fx-lift" min="0" max="100" step="1" value="0">
+                  </label>
+                  <label class="slider">
+                    <span class="slider-head"><span>Vignette</span><output id="fx-vignette-value">0</output></span>
+                    <input type="range" id="fx-vignette" min="0" max="100" step="1" value="0">
+                  </label>
+                  <label class="slider">
+                    <span class="slider-head"><span>Grain</span><output id="fx-grain-value">0</output></span>
+                    <input type="range" id="fx-grain" min="0" max="100" step="1" value="0">
+                  </label>
+                  <label class="slider">
+                    <span class="slider-head"><span>Blur</span><output id="fx-blur-value">0</output></span>
+                    <input type="range" id="fx-blur" min="0" max="15" step="1" value="0">
+                  </label>
+                  <label class="slider">
+                    <span class="slider-head"><span>Sharpening</span><output id="fx-sharpen-value">0</output></span>
+                    <input type="range" id="fx-sharpen" min="0" max="100" step="1" value="0">
+                  </label>
+                </div>
 
-              <div class="toggle-row">
-                <label class="switch">
-                  <input type="checkbox" id="fx-grayscale">
-                  <span class="switch-track" aria-hidden="true"></span>
-                  <span class="switch-text">Grayscale</span>
-                </label>
-                <label class="switch">
-                  <input type="checkbox" id="fx-sepia">
-                  <span class="switch-track" aria-hidden="true"></span>
-                  <span class="switch-text">Sepia</span>
-                </label>
-                <label class="switch">
-                  <input type="checkbox" id="fx-mirror">
-                  <span class="switch-track" aria-hidden="true"></span>
-                  <span class="switch-text">Mirror</span>
-                </label>
-                <button type="button" class="button ghost right" id="effects-reset">Reset effects</button>
+                <div class="toggle-row">
+                  <label class="switch">
+                    <input type="checkbox" id="fx-grayscale">
+                    <span class="switch-track" aria-hidden="true"></span>
+                    <span class="switch-text">Monochromatic</span>
+                  </label>
+                  <label class="switch">
+                    <input type="checkbox" id="fx-sepia">
+                    <span class="switch-track" aria-hidden="true"></span>
+                    <span class="switch-text">Sepia</span>
+                  </label>
+                  <label class="switch">
+                    <input type="checkbox" id="fx-mirror">
+                    <span class="switch-track" aria-hidden="true"></span>
+                    <span class="switch-text">Mirror</span>
+                  </label>
+                  <button type="button" class="button ghost right" id="effects-reset">Back to bare</button>
+                </div>
               </div>
             </article>
           </section>
 
-          <!-- Tracking -->
-          <section class="view" id="view-tracking" hidden>
+          <!-- Perch -->
+          <section class="view" id="view-perch" hidden>
             <div class="grid-2">
               <article class="card">
                 <header class="card-head with-switch">
                   <div>
-                    <h2>Tracking</h2>
-                    <p class="muted">MediaPipe runs on a small copy of the frame, on the CPU.</p>
+                    <h2>Perch</h2>
+                    <p class="muted">A quiet coach for the frame. It watches the face you already detect and gives one hint at a time.</p>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="perch-enabled" checked>
+                    <span class="switch-track" aria-hidden="true"></span>
+                    <span class="switch-text">Coach</span>
+                  </label>
+                </header>
+                <div class="perch-state" id="perch-state" data-state="empty">
+                  <span class="perch-mark" aria-hidden="true"></span>
+                  <p id="perch-hint">Sit where the light is and let HootCam find you.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="perch-grid">
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span class="switch-text">Third lines</span>
+                </label>
+                <dl class="rows">
+                  <div><dt>Faces</dt><dd id="track-faces">0</dd></div>
+                  <div><dt>Pose</dt><dd id="track-pose">not detected</dd></div>
+                  <div><dt>Face mesh</dt><dd id="track-landmarks">off</dd></div>
+                  <div><dt>Frame time</dt><dd id="track-frame">--</dd></div>
+                </dl>
+              </article>
+
+              <article class="card">
+                <header class="card-head with-switch">
+                  <div>
+                    <h2>Detection</h2>
+                    <p class="muted">All of it runs on a small copy of the frame, on the CPU.</p>
                   </div>
                   <label class="switch">
                     <input type="checkbox" id="tracking-enabled" checked>
@@ -352,7 +405,6 @@
                     <span class="switch-text">On</span>
                   </label>
                 </header>
-
                 <div class="toggle-row column">
                   <label class="switch">
                     <input type="checkbox" id="tracking-faces" checked>
@@ -362,20 +414,18 @@
                   <label class="switch">
                     <input type="checkbox" id="tracking-pose" checked>
                     <span class="switch-track" aria-hidden="true"></span>
-                    <span class="switch-text">Pose landmarks</span>
+                    <span class="switch-text">Pose</span>
                   </label>
                   <label class="switch">
                     <input type="checkbox" id="tracking-landmarks">
                     <span class="switch-track" aria-hidden="true"></span>
-                    <span class="switch-text">Face mesh landmarks (slower)</span>
+                    <span class="switch-text">Face mesh (slower)</span>
                   </label>
                 </div>
-
                 <label class="slider">
                   <span class="slider-head"><span>Confidence</span><output id="tracking-confidence-value">0.50</output></span>
                   <input type="range" id="tracking-confidence" min="0.1" max="0.9" step="0.05" value="0.5">
                 </label>
-
                 <label class="field">
                   <span>Pose model</span>
                   <select id="tracking-model">
@@ -383,20 +433,7 @@
                     <option value="0">Fast — less CPU</option>
                   </select>
                 </label>
-              </article>
-
-              <article class="card">
-                <header class="card-head">
-                  <h2>What it sees</h2>
-                  <p class="muted">Live results, updated once a second.</p>
-                </header>
-                <dl class="rows">
-                  <div><dt>Faces</dt><dd id="track-faces">0</dd></div>
-                  <div><dt>Pose</dt><dd id="track-pose">not detected</dd></div>
-                  <div><dt>Face mesh</dt><dd id="track-landmarks">off</dd></div>
-                  <div><dt>Frame time</dt><dd id="track-frame">--</dd></div>
-                </dl>
-                <p class="hint">Turn tracking off to give all CPU time to the video. Effects keep working.</p>
+                <p class="hint">Turn detection off to give all CPU time to the picture. Plumage keeps working.</p>
               </article>
             </div>
           </section>
@@ -407,7 +444,7 @@
               <header class="card-head gallery-head">
                 <div>
                   <h2>Gallery <span class="count" id="gallery-count">0</span></h2>
-                  <p class="muted">Files in your media folder. Nothing is deleted without a confirmation.</p>
+                  <p class="muted">Photos, recordings and kept moments. Nothing is deleted without a confirmation.</p>
                 </div>
                 <div class="row">
                   <div class="filters" role="group" aria-label="Filter">
@@ -420,7 +457,7 @@
                 </div>
               </header>
               <div class="gallery" id="gallery-grid"></div>
-              <p class="empty" id="gallery-empty">No captures yet. Take a snapshot or record a video.</p>
+              <p class="empty" id="gallery-empty">No captures yet. Take a snapshot, record, or keep a frame from the roost.</p>
             </article>
           </section>
 
@@ -452,20 +489,18 @@
                   <input type="range" id="idle-timeout" min="0" max="120" step="5" value="15">
                 </label>
                 <p class="hint">0 keeps the camera open until you close HootCam. One open page counts as use.</p>
-                <dl class="rows">
-                  <div><dt>Detection size</dt><dd id="detection-size">640 px</dd></div>
-                </dl>
+                <dl class="rows"><div><dt>Detection size</dt><dd id="detection-size">640 px</dd></div></dl>
               </article>
 
               <article class="card">
                 <header class="card-head">
                   <h2>Appearance</h2>
-                  <p class="muted">How the preview and the animations behave.</p>
+                  <p class="muted">How the stage and the motion behave.</p>
                 </header>
                 <label class="field">
                   <span>Preview fit</span>
                   <select id="preview-fit">
-                    <option value="contain">Fit — whole picture, black bars</option>
+                    <option value="contain">Fit — whole picture, dark bars</option>
                     <option value="cover">Fill — crop the edges</option>
                   </select>
                 </label>
@@ -482,11 +517,11 @@
                   <p class="muted">Settings are saved and loaded again at the next start.</p>
                 </header>
                 <dl class="rows">
-                  <div><dt>Version</dt><dd id="settings-version">2.0</dd></div>
+                  <div><dt>Version</dt><dd id="settings-version">2.1</dd></div>
                   <div><dt>Address</dt><dd>127.0.0.1 only</dd></div>
                 </dl>
                 <button type="button" class="button danger" id="reset-settings">Restore defaults</button>
-                <p class="hint">This resets effects, tracking, appearance and the idle timeout. Your files stay.</p>
+                <p class="hint">Resets the plumage, detection, appearance and the idle timeout. Your files stay.</p>
               </article>
             </div>
           </section>
@@ -494,13 +529,20 @@
           <!-- About -->
           <section class="view" id="view-about" hidden>
             <div class="grid-2">
-              <article class="card">
-                <header class="card-head">
-                  <h2>HootCam Studio</h2>
-                  <p class="muted">A local webcam studio. No account, no cloud, no GPU.</p>
-                </header>
+              <article class="card about-card">
+                <div class="about-mark" aria-hidden="true">
+                  <svg viewBox="0 0 32 32" fill="none">
+                    <path d="M5 12c2.2-3.6 6.2-5.6 11-5.6S24.8 8.4 27 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <circle cx="11.5" cy="19" r="4.2" stroke="currentColor" stroke-width="2"/>
+                    <circle cx="20.5" cy="19" r="4.2" stroke="currentColor" stroke-width="2"/>
+                    <circle cx="11.5" cy="19" r="1.3" fill="currentColor"/>
+                    <circle cx="20.5" cy="19" r="1.3" fill="currentColor"/>
+                  </svg>
+                </div>
+                <h2>HootCam</h2>
+                <p class="about-line">A night studio for your camera. It watches the room, keeps the light, and remembers the session.</p>
                 <dl class="rows" id="about-health">
-                  <div><dt>Version</dt><dd id="about-version">2.0</dd></div>
+                  <div><dt>Version</dt><dd id="about-version">2.1</dd></div>
                   <div><dt>Python</dt><dd id="about-python">--</dd></div>
                   <div><dt>System</dt><dd id="about-platform">--</dd></div>
                   <div><dt>OpenCV</dt><dd id="about-opencv">--</dd></div>
@@ -516,10 +558,11 @@
                   <p class="muted">What this version does not do.</p>
                 </header>
                 <ul class="limits">
-                  <li>Video only. There is no audio track in a recording; OpenCV cannot capture sound.</li>
-                  <li>Recordings are WebM (VP8) files, so Edge, Chrome and Firefox play them in the gallery. If this OpenCV build cannot encode WebM, the recorder writes MJPG AVI instead; VLC plays those, a browser cannot.</li>
+                  <li>Video only. A recording has no audio track; OpenCV cannot capture sound.</li>
+                  <li>Recordings are WebM (VP8), so Edge, Chrome and Firefox play them. If WebM encoding is missing, HootCam writes MJPG AVI, which only a desktop player opens.</li>
                   <li>Object detection, background replacement and gesture recognition need model files that are not installed.</li>
-                  <li>The camera device names come from OpenCV, so they show as Camera 0 to Camera 4.</li>
+                  <li>Camera names come from OpenCV, so they show as Camera 0 to Camera 4.</li>
+                  <li>The roost is in memory only, holds the last 72 frames, and starts empty at each launch.</li>
                   <li>The server listens on 127.0.0.1 only. Other computers cannot connect.</li>
                 </ul>
               </article>
@@ -550,6 +593,21 @@
     </header>
     <video id="player-video" controls playsinline></video>
     <p class="player-note" id="player-note" hidden></p>
+  </dialog>
+
+  <dialog class="dialog moment" id="moment-dialog">
+    <header class="dialog-head">
+      <h2 id="moment-title">A moment</h2>
+      <button type="button" class="icon-button" id="moment-close" title="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <img id="moment-image" alt="A frame from the roost">
+    <p class="moment-meta" id="moment-meta"></p>
+    <div class="dialog-actions">
+      <button type="button" class="button ghost" id="moment-dismiss">Close</button>
+      <button type="button" class="button primary" id="moment-keep">Keep this moment</button>
+    </div>
   </dialog>
 
   <video id="pip-video" playsinline muted hidden></video>

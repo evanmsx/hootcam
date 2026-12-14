@@ -5,8 +5,10 @@ import time
 
 import cv2
 
-from ..processing.effects import DEFAULT_EFFECTS, EffectRenderer
+from ..processing.effects import EffectRenderer
+from ..processing.looks import LookAnimator
 from ..processing.metrics import PerformanceMonitor
+from ..tracking.perch import EMPTY as PERCH_EMPTY, perch_guidance
 from .source import open_source
 
 
@@ -21,7 +23,7 @@ class CameraStream:
 
     def __init__(self, source, pipeline, width, height, fps, jpeg_quality,
                  max_failures=30, monitor=None, effects=None, tracking=None,
-                 media=None):
+                 media=None, roost=None):
         self.source = source
         self.pipeline = pipeline
         self.width = width
@@ -33,7 +35,13 @@ class CameraStream:
         self._effects = effects
         self._tracking = tracking
         self._media = media
+        self._roost = roost
         self._renderer = EffectRenderer()
+        self._animator = LookAnimator()
+        self._brightness = 0.0
+        self._brightness_at = 0.0
+        self._look = "bare"
+        self._perch = dict(PERCH_EMPTY)
 
         self._capture = None
         self._kind = "camera"
@@ -45,7 +53,13 @@ class CameraStream:
         self._jpeg = None
         self._frame_id = 0
         self._error = None
-        self._stats = {"faces": 0, "pose": False, "landmarks": False, "tracking": True}
+        self._stats = {
+            "faces": 0,
+            "pose": False,
+            "landmarks": False,
+            "tracking": True,
+            "face_boxes": [],
+        }
         self._viewers = 0
         self._last_frame = None
         self._recorder = None
@@ -112,7 +126,11 @@ class CameraStream:
                     self.monitor.record_capture()
 
                     if self._effects is not None:
-                        frame = self._renderer.apply(frame, self._effects.data)
+                        render = self._animator.step(
+                            self._effects.data, time.perf_counter()
+                        )
+                        self._look = str(render.get("look", "bare"))
+                        frame = self._renderer.apply(frame, render)
 
                     frame, stats = self.pipeline.process(frame)
 
@@ -126,14 +144,32 @@ class CameraStream:
                     duration = time.perf_counter() - started
                     self.monitor.record_frame(duration, frame_interval)
 
+                    now = time.perf_counter()
+                    if now - self._brightness_at > 0.5:
+                        small = frame if max(frame.shape[:2]) < 120 else cv2.resize(
+                            frame, (96, 54), interpolation=cv2.INTER_AREA
+                        )
+                        self._brightness = round(float(small.mean()), 1)
+                        self._brightness_at = now
+                    perch = perch_guidance(
+                        stats.get("face_boxes") or [], self._size[0], self._size[1]
+                    )
+
                     with self._condition:
                         self._jpeg = jpeg.tobytes()
                         self._frame_id += 1
                         self._stats = stats
                         self._last_frame = frame
+                        self._perch = perch
                         self._condition.notify_all()
 
                     self._feed_recorder(frame)
+                    if self._roost is not None:
+                        self._roost.capture(
+                            frame,
+                            brightness=self._brightness,
+                            faces=stats.get("faces", 0),
+                        )
 
                     remaining = frame_interval - (time.perf_counter() - started)
                     if remaining > 0:
@@ -222,7 +258,18 @@ class CameraStream:
                 "effects": dict(self._effects.data) if self._effects else None,
                 "tracking": dict(self._tracking.data) if self._tracking else None,
                 "recording": self.recording_status(),
+                "brightness": self._brightness,
+                # The chosen plumage, not the frame halfway through a blend.
+                "look": str(self._effects.data.get("look", self._look))
+                if self._effects
+                else self._look,
+                "perch": dict(self._perch),
             }
+
+    def perch(self):
+        """Cached framing guidance, for the fast coach poll."""
+        with self._condition:
+            return dict(self._perch)
 
     # -- snapshots and recording -------------------------------------------
     def snapshot(self):

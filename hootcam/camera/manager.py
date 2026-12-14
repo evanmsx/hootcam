@@ -23,7 +23,8 @@ class CameraManager:
     """
 
     def __init__(self, config, pipeline_factory=Pipeline, clock=time.monotonic,
-                 device_probe=None, effects=None, tracking=None, media=None):
+                 device_probe=None, effects=None, tracking=None, media=None,
+                 roost=None):
         self._config = dict(config)
         self._pipeline_factory = pipeline_factory
         self._device_probe = device_probe or list_cameras
@@ -31,6 +32,7 @@ class CameraManager:
         self._effects = effects
         self._tracking = tracking
         self._media = media
+        self._roost = roost
         self._idle_timeout = float(self._config.get("IDLE_TIMEOUT") or 0)
         self._camera = None
         self._last_use = 0.0
@@ -82,6 +84,7 @@ class CameraManager:
             effects=self._effects,
             tracking=self._tracking,
             media=self._media,
+            roost=self._roost,
         )
         camera.start()
         if camera.error:
@@ -159,6 +162,18 @@ class CameraManager:
             config = dict(self._config)
             config["MEDIA_DIR"] = str(folder)
             self._config = config
+
+    # -- perch -------------------------------------------------------------
+    def perch(self):
+        """Current framing guidance. Never opens or restarts the camera."""
+        with self._lock:
+            camera = self._camera
+        return camera.perch() if camera is not None else {
+            "present": False,
+            "state": "empty",
+            "hint": "Sit where the light is and let HootCam find you.",
+            "box": None,
+        }
 
     # -- snapshots and recording -------------------------------------------
     def snapshot(self):

@@ -17,10 +17,10 @@ def test_index_page_renders(client):
 def test_page_has_every_section(client):
     body = client.get("/").get_data(as_text=True)
     for section in (
-        "home",
+        "studio",
         "camera",
-        "effects",
-        "tracking",
+        "plumage",
+        "perch",
         "gallery",
         "settings",
         "about",
@@ -56,7 +56,16 @@ def test_page_has_the_studio_controls(client):
     body = client.get("/").get_data(as_text=True)
     for element_id in (
         "fx-brightness",
+        "fx-vignette",
+        "fx-grain",
+        "fx-lift",
         "fx-grayscale",
+        "look-cards",
+        "perch-enabled",
+        "perch-hint",
+        "perch-state",
+        "roost-strip",
+        "roost-light",
         "tracking-landmarks",
         "tracking-confidence",
         "gallery-grid",
@@ -64,8 +73,10 @@ def test_page_has_the_studio_controls(client):
         "btn-record",
         "btn-snapshot",
         "rec-pill",
+        "overlay",
         "confirm-dialog",
         "player-dialog",
+        "moment-dialog",
     ):
         assert f'id="{element_id}"' in body
     assert "Not built yet" not in body
@@ -73,13 +84,13 @@ def test_page_has_the_studio_controls(client):
 
 def test_preview_lives_outside_the_switching_views(client):
     body = client.get("/").get_data(as_text=True)
-    assert body.index('id="stream"') < body.index('id="view-home"')
+    assert body.index('id="stream"') < body.index('id="view-studio"')
 
 
 def test_stylesheet_is_served(client):
     response = client.get("/static/studio.css")
     assert response.status_code == 200
-    assert "--accent" in response.get_data(as_text=True)
+    assert "--ember" in response.get_data(as_text=True)
 
 
 def test_static_script_is_served(client):

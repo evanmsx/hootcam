@@ -1,4 +1,4 @@
-"""HootCam 2.0 application package."""
+"""HootCam 2.1 — Night Studio application package."""
 
 import atexit
 import tempfile

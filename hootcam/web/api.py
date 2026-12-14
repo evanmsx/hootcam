@@ -5,7 +5,7 @@ import sys
 import time
 from importlib.metadata import PackageNotFoundError, version
 
-from flask import Blueprint, current_app, jsonify, request, send_file
+from flask import Blueprint, Response, current_app, jsonify, request, send_file
 
 from ..camera.settings import MAX_CAMERA_INDEX, validate_camera_update
 from .access import camera_manager, studio
@@ -98,6 +98,57 @@ def update_tracking():
     if errors:
         return jsonify({"errors": errors}), 400
     return jsonify({"tracking": state})
+
+
+# -- plumage, perch and roost --------------------------------------------
+@bp.get("/looks")
+def looks():
+    live = studio()
+    return jsonify(
+        {
+            "looks": live.settings_payload()["looks"],
+            "current": live.effects.get("look", "bare"),
+        }
+    )
+
+
+@bp.get("/perch")
+def perch():
+    return jsonify(camera_manager().perch())
+
+
+@bp.get("/roost")
+def roost():
+    live = studio()
+    return jsonify(
+        {
+            "interval": live.roost.interval,
+            "size": list(live.roost.size()),
+            "items": live.roost_items(),
+        }
+    )
+
+
+@bp.get("/roost/<int:item_id>")
+def roost_frame(item_id):
+    full = request.args.get("full", "").lower() in ("1", "true", "yes")
+    data = studio().roost.get(item_id, thumb=not full)
+    if not data:
+        return jsonify({"errors": ["That moment is no longer in the roost."]}), 404
+    return Response(data, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@bp.post("/roost/<int:item_id>/keep")
+def roost_keep(item_id):
+    blocked = _blocked()
+    if blocked:
+        return blocked
+
+    live = studio()
+    item = live.roost.keep(item_id, live.media)
+    if item is None:
+        return jsonify({"errors": ["That moment is no longer in the roost."]}), 404
+    return jsonify({"item": item})
 
 
 # -- preferences ----------------------------------------------------------

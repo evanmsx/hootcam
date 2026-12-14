@@ -11,6 +11,7 @@ import numpy as np
 
 DEFAULT_EFFECTS = {
     "enabled": True,
+    "look": "bare",
     "brightness": 0,
     "contrast": 0,
     "saturation": 0,
@@ -19,6 +20,9 @@ DEFAULT_EFFECTS = {
     "sepia": False,
     "blur": 0,
     "sharpen": 0,
+    "vignette": 0,
+    "grain": 0,
+    "lift": 0,
     "mirror": False,
 }
 
@@ -30,6 +34,9 @@ INTEGER_LIMITS = {
     "temperature": (-100, 100),
     "blur": (0, 15),
     "sharpen": (0, 100),
+    "vignette": (0, 100),
+    "grain": (0, 100),
+    "lift": (0, 100),
 }
 
 FLAGS = ("enabled", "grayscale", "sepia", "mirror")
@@ -41,6 +48,9 @@ LABELS = {
     "temperature": "Temperature",
     "blur": "Blur",
     "sharpen": "Sharpening",
+    "vignette": "Vignette",
+    "grain": "Grain",
+    "lift": "Shadow lift",
 }
 
 # Colour matrices for BGR input, in output order blue, green, red.
@@ -109,6 +119,10 @@ class EffectRenderer:
         self._key = None
         self._lut = None
         self._matrix = None
+        self._dark = None
+        self._dark_key = None
+        self._grain = None
+        self._grain_key = None
 
     @staticmethod
     def is_neutral(effects):
@@ -124,21 +138,26 @@ class EffectRenderer:
             int(effects.get("brightness", 0)),
             int(effects.get("contrast", 0)),
             int(effects.get("temperature", 0)),
+            int(effects.get("lift", 0)),
             bool(effects.get("grayscale")),
             bool(effects.get("sepia")),
         )
         if key == self._key:
             return self._lut, self._matrix
 
-        brightness, contrast, temperature, grayscale, sepia = key
+        brightness, contrast, temperature, lift, grayscale, sepia = key
         factor = (100.0 + contrast) / 100.0
         # Warm means more red and less blue. Channels are B, G, R.
         offsets = (-temperature * 0.9, 0.0, temperature * 0.9)
         values = np.arange(256, dtype=np.float32)
+        # Shadow lift: opens the dark end without touching the highlights.
+        shadow = lift / 100.0 * 70.0 * np.power(1.0 - values / 255.0, 1.7)
         table = np.empty((256, 1, 3), np.uint8)
         for channel, offset in enumerate(offsets):
             table[:, 0, channel] = np.clip(
-                (values - 128.0) * factor + 128.0 + brightness + offset, 0, 255
+                (values - 128.0) * factor + 128.0 + brightness + offset + shadow,
+                0,
+                255,
             )
 
         matrix = None
@@ -185,4 +204,41 @@ class EffectRenderer:
             soft = cv2.GaussianBlur(frame, (0, 0), 1.2)
             frame = cv2.addWeighted(frame, 1.0 + amount, soft, -amount, 0)
 
+        vignette = int(effects.get("vignette", 0) or 0)
+        if vignette > 0:
+            frame = self._apply_vignette(frame, vignette)
+
+        grain = int(effects.get("grain", 0) or 0)
+        if grain > 0:
+            frame = self._apply_grain(frame, grain)
+
         return frame
+
+    # -- texture -----------------------------------------------------------
+    def _apply_vignette(self, frame, strength):
+        """Darken the corners with a cached radial map."""
+        height, width = frame.shape[:2]
+        if self._dark_key != (width, height):
+            xs = np.linspace(-1.0, 1.0, width, dtype=np.float32)
+            ys = np.linspace(-1.0, 1.0, height, dtype=np.float32)
+            radius = np.sqrt(ys[:, None] ** 2 + xs[None, :] ** 2) / 1.4142
+            falloff = np.clip(radius**1.7, 0.0, 1.0) * 255.0
+            dark = np.repeat(falloff[:, :, None], 3, axis=2).astype(np.uint8)
+            self._dark = dark
+            self._dark_key = (width, height)
+        if strength >= 100:
+            scaled = self._dark
+        else:
+            scaled = cv2.convertScaleAbs(self._dark, alpha=strength / 100.0)
+        return cv2.subtract(frame, scaled)
+
+    def _apply_grain(self, frame, amount):
+        """Blend a fixed noise plate over the picture, like film grain."""
+        height, width = frame.shape[:2]
+        if self._grain_key != (width, height):
+            rng = np.random.default_rng(7)
+            plate = rng.normal(128.0, 46.0, (height, width, 3))
+            self._grain = np.clip(plate, 0, 255).astype(np.uint8)
+            self._grain_key = (width, height)
+        alpha = min(0.22, amount / 100.0 * 0.22)
+        return cv2.addWeighted(frame, 1.0 - alpha, self._grain, alpha, 0)

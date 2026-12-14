@@ -5,12 +5,14 @@ from pathlib import Path
 from .camera.manager import CameraManager
 from .camera.settings import validate_camera_update
 from .media.gallery import MediaLibrary
-from .processing.effects import default_effects, validate_effects
+from .media.roost import RoostBuffer
+from .processing.effects import FLAGS, INTEGER_LIMITS, default_effects, validate_effects
+from .processing.looks import LOOK_IDS, look_params, look_payload
 from .settings_store import SettingsStore
 from .state import LiveState
 from .tracking.settings import default_tracking, validate_tracking
 
-VERSION = "2.0"
+VERSION = "2.1"
 DEFAULT_APPEARANCE = {"preview_fit": "contain", "reduce_motion": False}
 PREVIEW_FITS = ("contain", "cover")
 DEFAULT_IDLE_TIMEOUT = 15
@@ -37,6 +39,7 @@ class Studio:
             config.get("MEDIA_DIR") or (Path.home() / "Videos" / "HootCam")
         )
         self.media = MediaLibrary(media_dir, data_dir / "thumbs")
+        self.roost = RoostBuffer()
 
         camera = {
             "CAMERA_SOURCE": str(config.get("CAMERA_SOURCE", "0")),
@@ -65,6 +68,10 @@ class Studio:
             patch, errors = validate_effects(saved_effects)
             if not errors:
                 effects.update(patch)
+            if saved_effects.get("look") in LOOK_IDS:
+                effects["look"] = saved_effects["look"]
+            elif saved_effects.get("look") == "custom":
+                effects["look"] = "custom"
         self.effects = LiveState(effects)
 
         tracking = default_tracking()
@@ -101,6 +108,7 @@ class Studio:
             effects=self.effects,
             tracking=self.tracking,
             media=self.media,
+            roost=self.roost,
         )
 
     # -- reads -------------------------------------------------------------
@@ -132,6 +140,7 @@ class Studio:
                 **self.preferences(),
                 "effects": dict(self.effects.data),
                 "tracking": dict(self.tracking.data),
+                "looks": look_payload(),
             }
         )
         return payload
@@ -143,9 +152,22 @@ class Studio:
         return camera
 
     def update_effects(self, payload):
+        """A plumage name or a numeric patch. Both are validated here."""
+        if isinstance(payload, dict) and "look" in payload:
+            name = str(payload.get("look") or "").strip()
+            values = look_params(name)
+            if values is None:
+                return dict(self.effects.data), ["Unknown plumage."]
+            state = self.effects.update({**values, "look": name})
+            self.persist()
+            return state, []
+
         patch, errors = validate_effects(payload)
         if errors:
             return dict(self.effects.data), errors
+        if any(key in patch for key in list(INTEGER_LIMITS) + list(FLAGS)):
+            # A hand on a slider is a deliberate one-off, not a plumage.
+            patch["look"] = "custom"
         state = self.effects.update(patch)
         self.persist()
         return state, []
@@ -253,6 +275,9 @@ class Studio:
 
     def media_items(self):
         return self.media.list()
+
+    def roost_items(self):
+        return self.roost.items()
 
     def close(self):
         self.manager.close()

@@ -104,6 +104,7 @@ class Pipeline:
             "pose": False,
             "landmarks": False,
             "tracking": bool(settings.get("enabled", True)),
+            "face_boxes": [],
         }
         if not stats["tracking"]:
             return frame, stats
@@ -112,7 +113,9 @@ class Pipeline:
         rgb.flags.writeable = False
 
         if self._face is not None:
-            stats["faces"] = self._face.draw(frame, self._face.detect(rgb))
+            detections = self._face.detect(rgb)
+            stats["faces"] = self._face.draw(frame, detections)
+            stats["face_boxes"] = _face_boxes(detections)
 
         if self._pose is not None:
             pose = self._pose.detect(rgb)
@@ -125,3 +128,23 @@ class Pipeline:
 
         rgb.flags.writeable = True
         return frame, stats
+
+
+def _face_boxes(detections, limit=3):
+    """Normalized boxes for the biggest faces, so Perch can draw them."""
+    boxes = []
+    for detection in detections or []:
+        try:
+            box = detection.location_data.relative_bounding_box
+        except AttributeError:
+            continue
+        boxes.append(
+            [
+                max(0.0, min(1.0, float(box.xmin))),
+                max(0.0, min(1.0, float(box.ymin))),
+                max(0.0, min(1.0, float(box.width))),
+                max(0.0, min(1.0, float(box.height))),
+            ]
+        )
+    boxes.sort(key=lambda item: item[2] * item[3], reverse=True)
+    return boxes[:limit]

@@ -1,6 +1,7 @@
 import json
 import time
 
+import numpy as np
 import pytest
 
 from hootcam import create_app
@@ -45,7 +46,7 @@ def _wait_for_a_frame(client, timeout=5.0):
 
 def test_settings_payload_has_every_section(studio_app):
     data = studio_app.test_client().get("/api/settings").get_json()
-    assert data["version"] == "2.0"
+    assert data["version"] == "2.1"
     assert data["effects"]["brightness"] == 0
     assert data["tracking"]["faces"] is True
     assert data["appearance"]["preview_fit"] == "contain"
@@ -198,9 +199,84 @@ def test_reset_restores_the_defaults(studio_app):
     assert data["tracking"]["enabled"] is True
 
 
+def test_looks_endpoint_lists_every_plumage(studio_app):
+    data = studio_app.test_client().get("/api/looks").get_json()
+    ids = [look["id"] for look in data["looks"]]
+    assert "bare" in ids and "ember" in ids and "noir" in ids
+    assert data["current"] == "bare"
+    for look in data["looks"]:
+        assert look["name"] and look["tagline"] and len(look["swatch"]) == 2
+        assert "values" not in look
+
+
+def test_applying_a_plumage_sets_every_value(studio_app):
+    client = studio_app.test_client()
+    response = client.post("/api/effects", json={"look": "ember"})
+    assert response.status_code == 200
+    effects = response.get_json()["effects"]
+    assert effects["look"] == "ember"
+    assert effects["temperature"] == 27
+    assert effects["vignette"] == 40
+
+    status = client.get("/status").get_json()
+    assert status["effects"]["look"] == "ember"
+    assert status["look"] == "ember"
+
+
+def test_an_unknown_plumage_is_refused(studio_app):
+    client = studio_app.test_client()
+    response = client.post("/api/effects", json={"look": "midnight-special"})
+    assert response.status_code == 400
+    assert client.get("/api/settings").get_json()["effects"]["look"] == "bare"
+
+
+def test_a_slider_change_marks_the_look_custom(studio_app):
+    client = studio_app.test_client()
+    client.post("/api/effects", json={"look": "fog"})
+    response = client.post("/api/effects", json={"saturation": 12})
+    assert response.status_code == 200
+    effects = response.get_json()["effects"]
+    assert effects["look"] == "custom"
+    assert effects["saturation"] == 12
+
+
+def test_the_coach_reports_an_empty_frame_without_a_face(studio_app):
+    client = studio_app.test_client()
+    data = client.get("/api/perch").get_json()
+    assert data["present"] is False
+    assert data["state"] == "empty"
+    assert data["hint"]
+
+
+def test_the_roost_saves_and_serves_a_moment(studio_app, tmp_path):
+    client = studio_app.test_client()
+    roost = studio_app.extensions["hootcam"].studio.roost
+    frame = np.full((120, 160, 3), 90, np.uint8)
+    assert roost.capture(frame, brightness=44.0, faces=1, now=time.time()) is True
+
+    listing = client.get("/api/roost").get_json()
+    assert len(listing["items"]) == 1
+    item = listing["items"][0]
+    assert item["brightness"] == 44.0
+
+    thumb = client.get(f"/api/roost/{item['id']}")
+    assert thumb.status_code == 200 and thumb.mimetype == "image/jpeg"
+    full = client.get(f"/api/roost/{item['id']}?full=1")
+    assert len(full.data) > len(thumb.data) - 1
+
+    kept = client.post(f"/api/roost/{item['id']}/keep")
+    assert kept.status_code == 200
+    saved = kept.get_json()["item"]
+    assert saved["name"].startswith("moment-")
+    assert (tmp_path / "media" / saved["name"]).is_file()
+
+    missing = client.get("/api/roost/9999")
+    assert missing.status_code == 404
+
+
 def test_health_reports_the_stack(studio_app):
     data = studio_app.test_client().get("/api/health").get_json()
-    assert data["version"] == "2.0"
+    assert data["version"] == "2.1"
     assert data["packages"]["mediapipe"] != ""
     assert data["persist_settings"] is False
 

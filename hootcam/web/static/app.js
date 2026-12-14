@@ -1,63 +1,49 @@
-// HootCam Studio page. One script, no build step, no dependencies.
+// HootCam — Night Studio. One script, no build step, no dependencies.
 
 const $ = (id) => document.getElementById(id);
 
 const VIEWS = {
-  home: ["Home", "Live camera, performance and quick actions"],
-  camera: ["Camera", "Device, resolution and frame rate"],
-  effects: ["Effects", "Colour, mood and detail on the live picture"],
-  tracking: ["Tracking", "Face boxes, pose and face mesh"],
-  gallery: ["Gallery", "Your photos and recordings"],
-  settings: ["Settings", "Storage, performance and appearance"],
-  about: ["About", "Build details and known limits"],
+  studio: ["Night studio", "Studio", "The room, the light and the moment."],
+  camera: ["The eye", "Camera", "Device, resolution and frame rate."],
+  plumage: ["The look", "Plumage", "Named looks that arrive like a dimmer."],
+  perch: ["The frame", "Perch", "A quiet coach for how you sit in the picture."],
+  gallery: ["The keepsakes", "Gallery", "Photos, recordings and kept moments."],
+  settings: ["The house", "Settings", "Storage, performance and appearance."],
+  about: ["The bird", "About", "What HootCam is, and what it is not."],
 };
 
-const FX_SLIDERS = ["brightness", "contrast", "saturation", "temperature", "blur", "sharpen"];
+const FX_SLIDERS = ["brightness", "contrast", "saturation", "temperature", "lift", "vignette", "grain", "blur", "sharpen"];
 const FX_TOGGLES = ["grayscale", "sepia", "mirror"];
-const DEFAULT_EFFECTS = {
-  enabled: true,
-  brightness: 0,
-  contrast: 0,
-  saturation: 0,
-  temperature: 0,
-  blur: 0,
-  sharpen: 0,
-  grayscale: false,
-  sepia: false,
-  mirror: false,
-};
-
-const PRESETS = {
-  original: { brightness: 0, contrast: 0, saturation: 0, temperature: 0, blur: 0, sharpen: 0, grayscale: false, sepia: false },
-  vivid: { contrast: 18, saturation: 30, sharpen: 20, temperature: 0, brightness: 0, blur: 0, grayscale: false, sepia: false },
-  warm: { temperature: 28, brightness: 6, saturation: 8, contrast: 0, sharpen: 0, blur: 0, grayscale: false, sepia: false },
-  cool: { temperature: -28, contrast: 6, brightness: 0, saturation: 0, sharpen: 0, blur: 0, grayscale: false, sepia: false },
-  mono: { grayscale: true, contrast: 12, brightness: 0, saturation: 0, temperature: 0, sharpen: 0, blur: 0, sepia: false },
-  soft: { blur: 2, brightness: 8, saturation: -8, contrast: 0, temperature: 0, sharpen: 0, grayscale: false, sepia: false },
-  cinema: { contrast: 22, saturation: -14, temperature: 8, brightness: 0, sharpen: 0, blur: 0, grayscale: false, sepia: false },
-};
 
 const state = {
-  view: "home",
+  view: "studio",
   status: null,
   settings: null,
   health: null,
   devices: [],
-  effects: { ...DEFAULT_EFFECTS },
+  looks: [],
+  effects: null,
   tracking: null,
   filter: "all",
   items: [],
+  roost: [],
+  kept: new Set(),
+  perch: { present: false, state: "empty", hint: "", box: null },
+  coach: localStorage.getItem("hootcam.perch") !== "0",
+  grid: localStorage.getItem("hootcam.perchGrid") === "1",
+  ring: null,
+  hint: "",
   busy: false,
   loadingMedia: false,
-  pendingEffects: 0,
   recordStart: null,
   frames: -1,
   stalledSince: 0,
   streamRetries: 0,
   offline: false,
+  roostTimer: null,
 };
 
-// ---------- helpers ----------
+// ---------- small helpers ----------
 function setText(element, value) {
   if (element && element.textContent !== value) element.textContent = value;
 }
@@ -75,11 +61,10 @@ function toast(message, kind = "") {
   box.className = `toast ${kind}`.trim();
   box.textContent = message;
   $("toasts").append(box);
-  const life = kind === "error" ? 6500 : 4200;
   window.setTimeout(() => {
     box.classList.add("leaving");
     window.setTimeout(() => box.remove(), 200);
-  }, life);
+  }, kind === "error" ? 6500 : 4200);
 }
 
 async function api(path, options = {}) {
@@ -94,7 +79,6 @@ async function api(path, options = {}) {
     }
     const failure = new Error((details && details[0]) || `Request failed (${response.status})`);
     failure.details = details;
-    failure.status = response.status;
     throw failure;
   }
   return response.json();
@@ -119,19 +103,12 @@ function formatBytes(bytes) {
 function formatDate(text) {
   const date = new Date(text);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString(undefined, {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return date.toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function formatClock(seconds) {
   const total = Math.max(0, Math.floor(seconds || 0));
-  const minutes = Math.floor(total / 60);
-  const rest = total % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
 function paintRange(input) {
@@ -152,6 +129,12 @@ function sourceLabel(status) {
   return source || "Camera";
 }
 
+function lookName(id) {
+  if (id === "custom") return "Custom";
+  const found = state.looks.find((look) => look.id === id);
+  return found ? found.name : "Bare";
+}
+
 // ---------- navigation ----------
 function setView(name) {
   if (!VIEWS[name]) return;
@@ -166,15 +149,15 @@ function setView(name) {
     view.hidden = view.id !== `view-${name}`;
   });
 
-  const [title, subtitle] = VIEWS[name];
+  const [kicker, title, subtitle] = VIEWS[name];
+  setText($("section-kicker"), kicker);
   setText($("section-title"), title);
   setText($("section-sub"), subtitle);
-  if (window.location.hash !== `#${name}`) {
-    history.replaceState(null, "", `#${name}`);
-  }
+  if (window.location.hash !== `#${name}`) history.replaceState(null, "", `#${name}`);
 
   if (name === "gallery") loadMedia();
   if (name === "about") loadHealth();
+  if (name === "studio") loadRoost();
   if (name === "camera" && state.devices.length === 0) loadDevices(false);
 }
 
@@ -186,7 +169,7 @@ document.querySelectorAll("[data-go]").forEach((item) => {
   item.addEventListener("click", () => setView(item.dataset.go));
 });
 
-// ---------- status ----------
+// ---------- camera state ----------
 function renderStatus(data) {
   state.status = data;
   state.offline = false;
@@ -195,21 +178,27 @@ function renderStatus(data) {
   const error = data.error || "";
   const size = Array.isArray(data.resolution) ? data.resolution : null;
   const fps = Number(performance.detection_fps || 0);
+  const light = Math.max(0, Math.min(100, Math.round((Number(data.brightness || 0) / 255) * 100)));
 
   setClass($("side-dot"), "live", running);
   setClass($("side-dot"), "down", Boolean(error));
-  setText($("side-state"), error ? "Camera error" : running ? "Connected" : "Starting");
+  setText($("side-state"), error ? "Camera lost" : running ? "Listening" : "Waking");
   setText($("side-source"), sourceLabel(data));
+  setText($("side-look"), lookName(data.look || "bare"));
   setText($("side-res"), size ? `${size[0]}×${size[1]}` : "--");
   setText($("side-fps"), fps > 0 ? `${fps.toFixed(1)} fps` : "--");
   setText($("side-cpu"), `${Number(performance.cpu_percent || 0).toFixed(0)} %`);
 
-  setText($("chip-live"), running ? "live" : error ? "error" : "starting");
+  setText($("light-value"), `${light} %`);
+  $("light-fill").style.width = `${light}%`;
+
+  setText($("chip-live"), running ? "live" : error ? "error" : "waking");
   setClass($("chip-live"), "live", running);
   setClass($("chip-live"), "error", Boolean(error) && !running);
   setText($("chip-fps"), fps > 0 ? `${fps.toFixed(1)} fps` : "-- fps");
   setText($("chip-res"), size ? `${size[0]}×${size[1]}` : "--");
   setText($("chip-cpu"), `${Number(performance.cpu_percent || 0).toFixed(0)} % CPU`);
+  setText($("chip-light"), `light ${light} %`);
 
   setText($("perf-capture"), `${Number(performance.capture_fps || 0).toFixed(1)} fps`);
   setText($("perf-detect"), `detection ${fps.toFixed(1)} fps`);
@@ -228,13 +217,10 @@ function renderStatus(data) {
   setText($("track-landmarks"), data.landmarks ? "detected" : "not detected");
   setText($("track-frame"), `${Number(performance.frame_ms || 0).toFixed(1)} ms`);
 
-  setText($("camera-state"), error ? "Error" : running ? "Running" : "Starting");
+  setText($("camera-state"), error ? "Error" : running ? "Running" : "Waking");
   setText($("camera-reported"), size ? `${size[0]}×${size[1]}` : "--");
   setText($("camera-viewers"), String(data.viewers ?? 0));
-  setText(
-    $("stage-label"),
-    `${sourceLabel(data)}${size ? ` · ${size[0]}×${size[1]}` : ""}${fps > 0 ? ` · ${fps.toFixed(0)} fps` : ""}`,
-  );
+  setText($("stage-label"), `${sourceLabel(data)}${size ? ` · ${size[0]}×${size[1]}` : ""}${fps > 0 ? ` · ${fps.toFixed(0)} fps` : ""}`);
 
   renderRecording(data.recording || { active: false });
   renderConnection(running, error);
@@ -256,12 +242,12 @@ function renderConnection(running, error) {
   }
   if (!running) {
     setHidden($("veil"), false);
-    setText($("veil-text"), "Starting camera…");
+    setText($("veil-text"), "Waking the camera…");
     setClass($("veil"), "error", false);
     setHidden($("veil-spinner"), false);
     setHidden($("veil-reconnect"), true);
     setHidden($("veil-action"), true);
-    setText($("badge"), "starting");
+    setText($("badge"), "waking");
     setClass($("badge"), "error", false);
     setClass($("badge"), "live", false);
     return;
@@ -321,7 +307,7 @@ function watchStream(status) {
   }
 }
 
-// ---------- stream ----------
+// ---------- stream and stage ----------
 const stream = $("stream");
 
 function reloadStream() {
@@ -335,12 +321,11 @@ stream.addEventListener("error", () => {
   }, 1500);
 });
 
-$("btn-mirror").addEventListener("click", () => toggleEffects({ mirror: !state.effects.mirror }));
+$("btn-mirror").addEventListener("click", () => toggleEffects({ mirror: !state.effects?.mirror }));
 
 $("btn-fit").addEventListener("click", () => {
-  const settings = state.settings;
-  if (!settings) return;
-  const next = settings.appearance.preview_fit === "cover" ? "contain" : "cover";
+  if (!state.settings) return;
+  const next = state.settings.appearance.preview_fit === "cover" ? "contain" : "cover";
   savePreferences({ appearance: { preview_fit: next } });
 });
 
@@ -364,14 +349,8 @@ async function togglePictureInPicture() {
     await document.exitPictureInPicture();
     return;
   }
-  if (!document.pictureInPictureEnabled) {
-    toast("This browser does not support Picture-in-Picture.", "error");
-    return;
-  }
-  if (!stream.naturalWidth) {
-    toast("Wait for the camera picture, then try again.", "error");
-    return;
-  }
+  if (!document.pictureInPictureEnabled) return toast("This browser does not support Picture-in-Picture.", "error");
+  if (!stream.naturalWidth) return toast("Wait for the picture, then try again.", "error");
 
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
@@ -396,25 +375,25 @@ $("btn-pip").addEventListener("click", togglePictureInPicture);
 // ---------- settings ----------
 function renderSettings(settings) {
   state.settings = settings;
-  const [width, height] = settings.resolution;
-
-  renderEffects(settings.effects || DEFAULT_EFFECTS);
+  state.looks = settings.looks || [];
+  renderEffects(settings.effects || {});
   renderTracking(settings.tracking || {});
+  renderLookCards();
   renderCameraSelect(settings);
   renderPreferences(settings);
 }
 
 function renderCameraSelect(settings) {
   const [width, height] = settings.resolution;
-  const resolutionSelect = $("camera-resolution");
-  resolutionSelect.replaceChildren();
+  const select = $("camera-resolution");
+  select.replaceChildren();
   settings.allowed_resolutions.forEach(([w, h]) => {
     const option = document.createElement("option");
     option.value = `${w}x${h}`;
     option.textContent = `${w} × ${h}`;
-    resolutionSelect.append(option);
+    select.append(option);
   });
-  resolutionSelect.value = `${width}x${height}`;
+  select.value = `${width}x${height}`;
 
   const fpsInput = $("camera-fps");
   fpsInput.min = String(settings.fps_range[0]);
@@ -438,8 +417,8 @@ function renderPreferences(settings) {
   stream.classList.toggle("fill", appearance.preview_fit === "cover");
   $("btn-fit").setAttribute("aria-pressed", appearance.preview_fit === "cover" ? "true" : "false");
   document.body.classList.toggle("reduce-motion", Boolean(appearance.reduce_motion));
-  setText($("settings-version"), settings.version || "2.0");
-  setText($("app-version"), `HootCam ${settings.version || "2.0"}`);
+  setText($("settings-version"), settings.version || "2.1");
+  setText($("app-version"), `HootCam ${settings.version || "2.1"}`);
 }
 
 async function loadSettings() {
@@ -450,6 +429,467 @@ async function loadSettings() {
   }
 }
 
+// ---------- plumage ----------
+function renderLookCards() {
+  const grid = $("look-cards");
+  grid.replaceChildren();
+  state.looks.forEach((look) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "look-card";
+    button.dataset.look = look.id;
+    button.setAttribute("aria-pressed", state.effects?.look === look.id ? "true" : "false");
+
+    const swatch = document.createElement("span");
+    swatch.className = "look-swatch";
+    swatch.style.background = `linear-gradient(150deg, ${look.swatch[0]}, ${look.swatch[1]})`;
+
+    const name = document.createElement("span");
+    name.className = "look-name";
+    name.textContent = look.name;
+
+    const tagline = document.createElement("span");
+    tagline.className = "look-tagline";
+    tagline.textContent = look.tagline;
+
+    button.append(swatch, name, tagline);
+
+    if (state.effects?.look === look.id) {
+      const dot = document.createElement("span");
+      dot.className = "look-current";
+      button.append(dot);
+    }
+
+    button.addEventListener("click", () => applyLook(look.id));
+    grid.append(button);
+  });
+}
+
+async function applyLook(id) {
+  try {
+    const result = await postJson("/api/effects", { look: id });
+    renderEffects(result.effects);
+    renderLookCards();
+    setText($("side-look"), lookName(result.effects.look));
+    toast(`${lookName(id)} settles in.`, "success");
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+function renderEffects(effects) {
+  state.effects = effects;
+  FX_SLIDERS.forEach((key) => {
+    const input = $(`fx-${key}`);
+    input.value = String(effects[key] ?? 0);
+    setText($(`fx-${key}-value`), String(effects[key] ?? 0));
+    paintRange(input);
+    input.disabled = !effects.enabled;
+  });
+  FX_TOGGLES.forEach((key) => {
+    const input = $(`fx-${key}`);
+    input.checked = Boolean(effects[key]);
+    input.disabled = !effects.enabled;
+  });
+  $("effects-enabled").checked = Boolean(effects.enabled);
+  $("btn-mirror").setAttribute("aria-pressed", effects.mirror ? "true" : "false");
+  $("btn-mirror").disabled = !effects.enabled;
+  document.querySelectorAll(".look-card").forEach((card) => {
+    card.setAttribute("aria-pressed", effects.look === card.dataset.look ? "true" : "false");
+  });
+}
+
+async function sendEffects(patch) {
+  try {
+    const result = await postJson("/api/effects", patch);
+    renderEffects(result.effects);
+    renderLookCards();
+  } catch (error) {
+    toast(error.details ? error.details.join(" ") : error.message, "error");
+    loadSettings();
+  }
+}
+
+function toggleEffects(patch) {
+  renderEffects({ ...state.effects, ...patch });
+  sendEffects(patch);
+}
+
+FX_SLIDERS.forEach((key) => {
+  const input = $(`fx-${key}`);
+  input.addEventListener("input", () => {
+    state.effects[key] = Number(input.value);
+    setText($(`fx-${key}-value`), input.value);
+    paintRange(input);
+  });
+  input.addEventListener("change", () => sendEffects({ [key]: Number(input.value) }));
+});
+
+FX_TOGGLES.forEach((key) => {
+  $(`fx-${key}`).addEventListener("change", (event) => toggleEffects({ [key]: event.target.checked }));
+});
+
+$("effects-enabled").addEventListener("change", (event) => toggleEffects({ enabled: event.target.checked }));
+$("effects-reset").addEventListener("click", () => applyLook("bare"));
+
+function nextLook() {
+  if (!state.looks.length) return;
+  const index = state.looks.findIndex((look) => look.id === state.effects?.look);
+  const next = state.looks[(index + 1) % state.looks.length];
+  applyLook(next.id);
+}
+
+// ---------- perch ----------
+function setCoach(on) {
+  state.coach = on;
+  localStorage.setItem("hootcam.perch", on ? "1" : "0");
+  $("perch-enabled").checked = on;
+  setHidden($("perch-chip"), !on);
+  if (!on) clearRing();
+}
+
+function setGrid(on) {
+  state.grid = on;
+  localStorage.setItem("hootcam.perchGrid", on ? "1" : "0");
+  $("perch-grid").checked = on;
+}
+
+$("perch-enabled").addEventListener("change", (event) => setCoach(event.target.checked));
+$("perch-grid").addEventListener("change", (event) => setGrid(event.target.checked));
+
+async function pollPerch() {
+  if (!state.coach || document.hidden) return;
+  try {
+    const perch = await api("/api/perch");
+    state.perch = perch;
+    const chip = $("perch-chip");
+    setHidden(chip, false);
+    if (perch.hint && perch.hint !== state.hint) {
+      state.hint = perch.hint;
+      setText(chip, perch.hint);
+      setText($("perch-hint"), perch.hint);
+      $("perch-state").dataset.state = perch.state || "empty";
+      setClass(chip, "good", perch.state === "good");
+    }
+  } catch (error) {
+    /* the coach stays quiet when the server is busy */
+  }
+}
+
+const overlay = $("overlay");
+
+function stageImageRect() {
+  const stage = $("stage").getBoundingClientRect();
+  const width = stage.width;
+  const height = stage.height;
+  const naturalWidth = stream.naturalWidth || 16;
+  const naturalHeight = stream.naturalHeight || 9;
+  const fill = stream.classList.contains("fill");
+  const scale = fill
+    ? Math.max(width / naturalWidth, height / naturalHeight)
+    : Math.min(width / naturalWidth, height / naturalHeight);
+  const drawnWidth = naturalWidth * scale;
+  const drawnHeight = naturalHeight * scale;
+  return {
+    x: (width - drawnWidth) / 2,
+    y: (height - drawnHeight) / 2,
+    width: drawnWidth,
+    height: drawnHeight,
+  };
+}
+
+function clearRing() {
+  state.ring = null;
+}
+
+function drawOverlay() {
+  const stage = $("stage");
+  const rect = stage.getBoundingClientRect();
+  if (!rect.width || stage.hidden) {
+    requestAnimationFrame(drawOverlay);
+    return;
+  }
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(rect.width * dpr);
+  const pixelHeight = Math.round(rect.height * dpr);
+  if (overlay.width !== pixelWidth || overlay.height !== pixelHeight) {
+    overlay.width = pixelWidth;
+    overlay.height = pixelHeight;
+    overlay.style.width = `${rect.width}px`;
+    overlay.style.height = `${rect.height}px`;
+  }
+
+  const context = overlay.getContext("2d");
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  context.clearRect(0, 0, rect.width, rect.height);
+
+  const image = stageImageRect();
+
+  if (state.grid) {
+    context.strokeStyle = "rgba(245, 239, 228, 0.16)";
+    context.lineWidth = 1;
+    for (let step = 1; step < 3; step += 1) {
+      const x = image.x + (image.width * step) / 3;
+      const y = image.y + (image.height * step) / 3;
+      context.beginPath();
+      context.moveTo(x, image.y);
+      context.lineTo(x, image.y + image.height);
+      context.moveTo(image.x, y);
+      context.lineTo(image.x + image.width, y);
+      context.stroke();
+    }
+  }
+
+  const box = state.coach ? state.perch.box : null;
+  if (box) {
+    const target = {
+      x: image.x + box[0] * image.width,
+      y: image.y + box[1] * image.height,
+      width: box[2] * image.width,
+      height: box[3] * image.height,
+    };
+    if (!state.ring) state.ring = { ...target };
+    const speed = 0.22;
+    state.ring.x += (target.x - state.ring.x) * speed;
+    state.ring.y += (target.y - state.ring.y) * speed;
+    state.ring.width += (target.width - state.ring.width) * speed;
+    state.ring.height += (target.height - state.ring.height) * speed;
+
+    const good = state.perch.state === "good";
+    context.strokeStyle = good ? "rgba(159, 216, 207, 0.85)" : "rgba(232, 148, 90, 0.85)";
+    context.lineWidth = 1.6;
+    context.setLineDash([5, 5]);
+    context.beginPath();
+    context.ellipse(
+      state.ring.x + state.ring.width / 2,
+      state.ring.y + state.ring.height / 2,
+      Math.max(12, state.ring.width * 0.66),
+      Math.max(16, state.ring.height * 0.72),
+      0,
+      0,
+      Math.PI * 2,
+    );
+    context.stroke();
+    context.setLineDash([]);
+
+    context.fillStyle = good ? "#9fd8cf" : "#e8945a";
+    context.beginPath();
+    context.arc(state.ring.x + state.ring.width / 2, state.ring.y - 6, 2.2, 0, Math.PI * 2);
+    context.fill();
+  } else {
+    state.ring = null;
+  }
+
+  requestAnimationFrame(drawOverlay);
+}
+
+requestAnimationFrame(drawOverlay);
+
+// ---------- roost ----------
+function drawLightGraph(items) {
+  const canvas = $("roost-light");
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.max(120, rect.width);
+  const height = 46;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  const context = canvas.getContext("2d");
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  context.clearRect(0, 0, width, height);
+
+  if (items.length < 2) return;
+
+  const values = items.map((item) => Math.max(0, Math.min(255, Number(item.brightness || 0))));
+  const step = width / (values.length - 1);
+  const point = (value, index) => [index * step, height - 4 - (value / 255) * (height - 10)];
+
+  const gradient = context.createLinearGradient(0, 0, 0, height);
+  gradient.addColorStop(0, "rgba(232, 148, 90, 0.35)");
+  gradient.addColorStop(1, "rgba(232, 148, 90, 0)");
+
+  context.beginPath();
+  context.moveTo(0, height);
+  values.forEach((value, index) => {
+    const [x, y] = point(value, index);
+    context.lineTo(x, y);
+  });
+  context.lineTo(width, height);
+  context.closePath();
+  context.fillStyle = gradient;
+  context.fill();
+
+  context.beginPath();
+  values.forEach((value, index) => {
+    const [x, y] = point(value, index);
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  });
+  context.strokeStyle = "rgba(232, 148, 90, 0.9)";
+  context.lineWidth = 1.4;
+  context.stroke();
+
+  const withFaces = items.filter((item) => Number(item.faces || 0) > 0).length;
+  if (withFaces) {
+    context.fillStyle = "rgba(159, 216, 207, 0.8)";
+    items.forEach((item, index) => {
+      if (Number(item.faces || 0) > 0) {
+        const [x] = point(values[index], index);
+        context.fillRect(x - 0.6, height - 8, 1.4, 5);
+      }
+    });
+  }
+}
+
+function renderRoost(items) {
+  state.roost = items;
+  setText($("roost-count"), String(items.length));
+  setHidden($("roost-empty"), items.length > 0);
+  drawLightGraph(items);
+
+  const strip = $("roost-strip");
+  strip.replaceChildren();
+  items.forEach((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `roost-frame${state.kept.has(item.id) ? " kept" : ""}`.trim();
+    button.title = new Date(item.time * 1000).toLocaleTimeString();
+
+    const image = new Image();
+    image.loading = "lazy";
+    image.alt = "";
+    image.src = `/api/roost/${item.id}`;
+
+    const stamp = document.createElement("span");
+    const date = new Date(item.time * 1000);
+    stamp.textContent = date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
+    button.append(image, stamp);
+    button.addEventListener("click", () => openMoment(item));
+    strip.append(button);
+  });
+
+  if (items.length) {
+    const first = items[0].time;
+    const minutes = Math.max(1, Math.round((items[items.length - 1].time - first) / 60));
+    setText($("roost-age"), `${minutes} min kept`);
+  } else {
+    setText($("roost-age"), "last few minutes");
+  }
+}
+
+async function loadRoost() {
+  try {
+    const data = await api("/api/roost");
+    renderRoost(data.items || []);
+  } catch (error) {
+    /* the roost is optional; stay quiet */
+  }
+}
+
+let momentItem = null;
+
+function openMoment(item) {
+  momentItem = item;
+  const dialog = $("moment-dialog");
+  setText($("moment-title"), new Date(item.time * 1000).toLocaleTimeString());
+  $("moment-image").src = `/api/roost/${item.id}?full=1`;
+  setText(
+    $("moment-meta"),
+    `light ${Math.round((Number(item.brightness || 0) / 255) * 100)}% · ${item.faces || 0} face${item.faces === 1 ? "" : "s"}`,
+  );
+  setHidden($("moment-keep"), false);
+  dialog.showModal();
+}
+
+$("moment-close").addEventListener("click", () => $("moment-dialog").close());
+$("moment-dismiss").addEventListener("click", () => $("moment-dialog").close());
+
+$("moment-keep").addEventListener("click", async () => {
+  if (!momentItem) return;
+  try {
+    const result = await postJson(`/api/roost/${momentItem.id}/keep`);
+    state.kept.add(momentItem.id);
+    toast(`Kept: ${result.item.name}`, "success");
+    $("moment-dialog").close();
+    loadRoost();
+    loadMedia();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+});
+
+setInterval(() => {
+  if (state.view === "studio" && !document.hidden) loadRoost();
+}, 10000);
+
+// ---------- snapshot and recording ----------
+async function takeSnapshot() {
+  const button = $("btn-snapshot");
+  button.disabled = true;
+  try {
+    const result = await postJson("/api/snapshot");
+    toast(`Snapshot saved: ${result.item.name}`, "success");
+    if (state.view === "gallery") loadMedia();
+  } catch (error) {
+    toast(error.details ? error.details.join(" ") : error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function toggleRecording() {
+  if (state.busy) return;
+  const active = Boolean(state.status?.recording?.active);
+  state.busy = true;
+  $("btn-record").disabled = true;
+  try {
+    const result = await postJson("/api/recording", { action: active ? "stop" : "start" });
+    const recording = result.recording || {};
+    if (active) {
+      toast(`Recording saved${recording.name ? `: ${recording.name}` : ""}`, "success");
+      if (state.view === "gallery") loadMedia();
+    } else {
+      toast("Recording started. Video only, no audio.", "success");
+    }
+    state.status = { ...(state.status || {}), recording };
+    renderRecording(recording);
+    refreshStatus();
+  } catch (error) {
+    toast(error.details ? error.details.join(" ") : error.message, "error");
+  } finally {
+    state.busy = false;
+    $("btn-record").disabled = false;
+  }
+}
+
+function renderRecording(recording) {
+  const active = Boolean(recording.active);
+  const button = $("btn-record");
+  button.classList.toggle("recording", active);
+  setText($("record-label"), active ? "Stop" : "Record");
+  setHidden($("rec-pill"), !active);
+  if (active) {
+    if (!state.recordStart) state.recordStart = Date.now() - Number(recording.seconds || 0) * 1000;
+    setText($("rec-time"), formatClock((Date.now() - state.recordStart) / 1000));
+  } else {
+    state.recordStart = null;
+    setText($("rec-time"), "00:00");
+  }
+}
+
+$("btn-snapshot").addEventListener("click", takeSnapshot);
+$("btn-record").addEventListener("click", toggleRecording);
+
+setInterval(() => {
+  if (state.recordStart) {
+    const seconds = (Date.now() - state.recordStart) / 1000;
+    setText($("rec-time"), formatClock(seconds));
+    if (seconds > 1800) toast("Recording reached the 30 minute limit.", "error");
+  }
+}, 250);
+
 // ---------- camera ----------
 function buildSourceOptions(devices) {
   const select = $("camera-source");
@@ -459,7 +899,7 @@ function buildSourceOptions(devices) {
   (devices || []).forEach((device) => {
     options.push({
       value: String(device.index),
-      label: device.available ? `Camera ${device.index}` : `Camera ${device.index} — not available`,
+      label: device.available ? `Camera ${device.index}${device.active ? " (live)" : ""}` : `Camera ${device.index} — not available`,
       disabled: !device.available,
     });
   });
@@ -490,9 +930,7 @@ async function loadDevices(force) {
     const available = state.devices.filter((device) => device.available).length;
     setText(
       $("device-hint"),
-      available === 0
-        ? "No camera answered. Close other apps that use it, then scan again."
-        : `${available} camera${available === 1 ? "" : "s"} ready.`,
+      available === 0 ? "No camera answered. Close other apps that use it, then scan again." : `${available} camera${available === 1 ? "" : "s"} ready.`,
     );
   } catch (error) {
     setText($("device-hint"), error.message || "Could not read the camera list.");
@@ -512,9 +950,7 @@ function cameraPayload() {
 
   const fps = Number($("camera-fps").value);
   if (!Number.isInteger(fps) || fps < settings.fps_range[0] || fps > settings.fps_range[1]) {
-    showCameraErrors([
-      `Frame rate must be a whole number from ${settings.fps_range[0]} to ${settings.fps_range[1]}.`,
-    ]);
+    showCameraErrors([`Frame rate must be a whole number from ${settings.fps_range[0]} to ${settings.fps_range[1]}.`]);
     return null;
   }
   payload.fps = fps;
@@ -568,102 +1004,6 @@ $("reconnect-camera").addEventListener("click", () => applyCamera());
 $("veil-reconnect").addEventListener("click", () => applyCamera());
 $("veil-action").addEventListener("click", () => applyCamera({ source: "synthetic" }));
 
-// ---------- effects ----------
-function renderEffects(effects) {
-  state.effects = { ...DEFAULT_EFFECTS, ...effects };
-  const fx = state.effects;
-
-  FX_SLIDERS.forEach((key) => {
-    const input = $(`fx-${key}`);
-    input.value = String(fx[key]);
-    setText($(`fx-${key}-value`), String(fx[key]));
-    paintRange(input);
-    input.disabled = !fx.enabled;
-  });
-
-  FX_TOGGLES.forEach((key) => {
-    const input = $(`fx-${key}`);
-    input.checked = Boolean(fx[key]);
-    input.disabled = !fx.enabled;
-  });
-
-  $("effects-enabled").checked = Boolean(fx.enabled);
-  $("btn-mirror").setAttribute("aria-pressed", fx.mirror ? "true" : "false");
-  $("btn-mirror").disabled = !fx.enabled;
-
-  document.querySelectorAll(".preset").forEach((button) => {
-    button.classList.toggle("active", presetMatches(button.dataset.preset, fx));
-  });
-}
-
-function presetMatches(name, fx) {
-  const preset = PRESETS[name];
-  if (!preset) return false;
-  return Object.keys(preset).every((key) => fx[key] === preset[key]);
-}
-
-async function sendEffects(patch) {
-  state.pendingEffects += 1;
-  try {
-    const result = await postJson("/api/effects", patch);
-    state.pendingEffects -= 1;
-    renderEffects(result.effects);
-  } catch (error) {
-    state.pendingEffects -= 1;
-    toast(error.details ? error.details.join(" ") : error.message, "error");
-    loadSettings();
-  }
-}
-
-function toggleEffects(patch) {
-  const next = { ...state.effects, ...patch };
-  renderEffects(next);
-  sendEffects(patch);
-}
-
-FX_SLIDERS.forEach((key) => {
-  const input = $(`fx-${key}`);
-  input.addEventListener("input", () => {
-    const value = Number(input.value);
-    state.effects[key] = value;
-    setText($(`fx-${key}-value`), String(value));
-    paintRange(input);
-    document.querySelectorAll(".preset").forEach((button) => {
-      button.classList.toggle("active", presetMatches(button.dataset.preset, state.effects));
-    });
-  });
-  input.addEventListener("change", () => sendEffects({ [key]: Number(input.value) }));
-});
-
-FX_TOGGLES.forEach((key) => {
-  $(`fx-${key}`).addEventListener("change", (event) => {
-    toggleEffects({ [key]: event.target.checked });
-  });
-});
-
-$("effects-enabled").addEventListener("change", (event) => {
-  toggleEffects({ enabled: event.target.checked });
-});
-
-document.querySelectorAll(".preset").forEach((button) => {
-  button.addEventListener("click", () => {
-    const preset = PRESETS[button.dataset.preset];
-    if (!preset) return;
-    const patch = { enabled: true };
-    FX_SLIDERS.concat(FX_TOGGLES.filter((key) => key !== "mirror")).forEach((key) => {
-      patch[key] = Object.prototype.hasOwnProperty.call(preset, key) ? preset[key] : DEFAULT_EFFECTS[key];
-    });
-    renderEffects({ ...state.effects, ...patch });
-    sendEffects(patch);
-  });
-});
-
-$("effects-reset").addEventListener("click", () => {
-  const patch = { ...DEFAULT_EFFECTS };
-  renderEffects(patch);
-  sendEffects(patch);
-});
-
 // ---------- tracking ----------
 function renderTracking(tracking) {
   state.tracking = tracking;
@@ -707,77 +1047,6 @@ $("tracking-confidence").addEventListener("input", (event) => {
 });
 $("tracking-confidence").addEventListener("change", (event) => sendTracking({ confidence: Number(event.target.value) }));
 
-// ---------- snapshot and recording ----------
-async function takeSnapshot() {
-  const button = $("btn-snapshot");
-  button.disabled = true;
-  try {
-    const result = await postJson("/api/snapshot");
-    toast(`Snapshot saved: ${result.item.name}`, "success");
-    loadRecent();
-    if (state.view === "gallery") loadMedia();
-  } catch (error) {
-    toast(error.details ? error.details.join(" ") : error.message, "error");
-  } finally {
-    button.disabled = false;
-  }
-}
-
-async function toggleRecording() {
-  if (state.busy) return;
-  const active = Boolean(state.status?.recording?.active);
-  state.busy = true;
-  $("btn-record").disabled = true;
-  try {
-    const result = await postJson("/api/recording", { action: active ? "stop" : "start" });
-    const recording = result.recording || {};
-    if (active) {
-      toast(`Recording saved${recording.name ? `: ${recording.name}` : ""}`, "success");
-      loadRecent();
-      if (state.view === "gallery") loadMedia();
-    } else {
-      toast("Recording started. Video only, no audio.", "success");
-    }
-    state.status = { ...(state.status || {}), recording };
-    renderRecording(recording);
-    refreshStatus();
-  } catch (error) {
-    toast(error.details ? error.details.join(" ") : error.message, "error");
-  } finally {
-    state.busy = false;
-    $("btn-record").disabled = false;
-  }
-}
-
-function renderRecording(recording) {
-  const active = Boolean(recording.active);
-  const button = $("btn-record");
-  button.classList.toggle("recording", active);
-  setText($("record-label"), active ? "Stop" : "Record");
-  setHidden($("rec-pill"), !active);
-
-  if (active) {
-    if (!state.recordStart) {
-      state.recordStart = Date.now() - Number(recording.seconds || 0) * 1000;
-    }
-    setText($("rec-time"), formatClock((Date.now() - state.recordStart) / 1000));
-  } else {
-    state.recordStart = null;
-    setText($("rec-time"), "00:00");
-  }
-}
-
-$("btn-snapshot").addEventListener("click", takeSnapshot);
-$("btn-record").addEventListener("click", toggleRecording);
-
-setInterval(() => {
-  if (state.recordStart) {
-    const seconds = (Date.now() - state.recordStart) / 1000;
-    setText($("rec-time"), formatClock(seconds));
-    if (seconds > 1800) toast("Recording reached the 30 minute limit.", "error");
-  }
-}, 250);
-
 // ---------- gallery ----------
 async function loadMedia() {
   if (state.loadingMedia) return;
@@ -790,16 +1059,6 @@ async function loadMedia() {
     toast("Cannot read the media folder.", "error");
   } finally {
     state.loadingMedia = false;
-  }
-}
-
-async function loadRecent() {
-  try {
-    const data = await api("/api/media");
-    state.items = data.items || [];
-    renderRecent();
-  } catch (error) {
-    /* recent captures are optional */
   }
 }
 
@@ -816,7 +1075,7 @@ function mediaElement(item) {
   image.src = `/api/media/${encodeURIComponent(item.name)}/thumb`;
   image.addEventListener("error", () => {
     image.remove();
-    wrapper.style.background = "linear-gradient(140deg, #1b1b28, #101018)";
+    wrapper.style.background = "linear-gradient(140deg, #211e29, #111015)";
   });
   wrapper.append(image);
 
@@ -878,28 +1137,6 @@ function renderGallery() {
   });
 }
 
-function renderRecent() {
-  const grid = $("recent-grid");
-  const items = state.items.slice(0, 4);
-  setHidden($("recent-empty"), items.length > 0);
-  grid.replaceChildren();
-
-  items.forEach((item) => {
-    const figure = document.createElement("figure");
-    figure.title = item.name;
-    const image = new Image();
-    image.loading = "lazy";
-    image.alt = "";
-    image.src = `/api/media/${encodeURIComponent(item.name)}/thumb`;
-    image.addEventListener("error", () => figure.remove());
-    const caption = document.createElement("figcaption");
-    caption.textContent = item.kind === "video" ? "Video" : "Photo";
-    figure.append(image, caption);
-    figure.addEventListener("click", () => openItem(item));
-    grid.append(figure);
-  });
-}
-
 function openItem(item) {
   if (item.kind === "video") {
     const dialog = $("player-dialog");
@@ -933,12 +1170,6 @@ $("player-close").addEventListener("click", () => {
   $("player-dialog").close();
 });
 
-$("player-dialog").addEventListener("close", () => {
-  const video = $("player-video");
-  video.pause();
-  video.removeAttribute("src");
-});
-
 async function revealItem(item) {
   try {
     await postJson("/api/media/reveal", { name: item.name });
@@ -948,16 +1179,12 @@ async function revealItem(item) {
 }
 
 async function deleteItem(item) {
-  const confirmed = await confirmAction(
-    "Delete this file?",
-    `${item.name} will be removed from the media folder. This cannot be undone.`,
-  );
+  const confirmed = await confirmAction("Delete this file?", `${item.name} will be removed from the media folder. This cannot be undone.`);
   if (!confirmed) return;
   try {
     await api(`/api/media/${encodeURIComponent(item.name)}`, { method: "DELETE" });
     toast("File deleted.", "success");
     loadMedia();
-    loadRecent();
   } catch (error) {
     toast(error.message, "error");
   }
@@ -966,9 +1193,7 @@ async function deleteItem(item) {
 document.querySelectorAll(".filter").forEach((button) => {
   button.addEventListener("click", () => {
     state.filter = button.dataset.filter;
-    document.querySelectorAll(".filter").forEach((other) => {
-      other.classList.toggle("active", other === button);
-    });
+    document.querySelectorAll(".filter").forEach((other) => other.classList.toggle("active", other === button));
     renderGallery();
   });
 });
@@ -990,7 +1215,7 @@ async function savePreferences(patch) {
   try {
     const result = await postJson("/api/preferences", patch);
     renderPreferences({ ...state.settings, ...result.preferences });
-    toast("Settings saved.", "success");
+    toast("Saved.", "success");
   } catch (error) {
     toast(error.details ? error.details.join(" ") : error.message, "error");
     if (state.settings) renderPreferences(state.settings);
@@ -1001,29 +1226,22 @@ $("idle-timeout").addEventListener("input", (event) => {
   setText($("idle-timeout-value"), event.target.value);
   paintRange(event.target);
 });
-$("idle-timeout").addEventListener("change", (event) => {
-  savePreferences({ performance: { idle_timeout: Number(event.target.value) } });
-});
-$("preview-fit").addEventListener("change", (event) => {
-  savePreferences({ appearance: { preview_fit: event.target.value } });
-});
-$("reduce-motion").addEventListener("change", (event) => {
-  savePreferences({ appearance: { reduce_motion: event.target.checked } });
-});
-$("save-storage").addEventListener("click", () => {
-  savePreferences({ storage: { media_dir: $("media-dir").value.trim() } });
-});
+$("idle-timeout").addEventListener("change", (event) => savePreferences({ performance: { idle_timeout: Number(event.target.value) } }));
+$("preview-fit").addEventListener("change", (event) => savePreferences({ appearance: { preview_fit: event.target.value } }));
+$("reduce-motion").addEventListener("change", (event) => savePreferences({ appearance: { reduce_motion: event.target.checked } }));
+$("save-storage").addEventListener("click", () => savePreferences({ storage: { media_dir: $("media-dir").value.trim() } }));
 
 $("reset-settings").addEventListener("click", async () => {
   const confirmed = await confirmAction(
     "Restore the defaults?",
-    "Effects, tracking, appearance and the idle timeout go back to their default values. Your files stay.",
+    "The plumage, detection, appearance and the idle timeout go back to their default values. Your files stay.",
     "Restore",
   );
   if (!confirmed) return;
   try {
     const result = await postJson("/api/settings/reset");
     renderSettings(result.settings);
+    renderLookCards();
     toast("Defaults restored.", "success");
   } catch (error) {
     toast(error.message, "error");
@@ -1074,7 +1292,7 @@ function confirmAction(title, text, okLabel = "Delete") {
 }
 
 // ---------- keyboard ----------
-const VIEW_KEYS = ["home", "camera", "effects", "tracking", "gallery", "settings", "about"];
+const VIEW_KEYS = ["studio", "camera", "plumage", "perch", "gallery", "settings", "about"];
 
 document.addEventListener("keydown", (event) => {
   const target = event.target;
@@ -1083,35 +1301,27 @@ document.addEventListener("keydown", (event) => {
   if (document.querySelector("dialog[open]")) return;
 
   const key = event.key.toLowerCase();
-  if (key >= "1" && key <= "7") {
-    setView(VIEW_KEYS[Number(key) - 1]);
-    return;
-  }
-  if (key === "s") {
-    event.preventDefault();
-    takeSnapshot();
-  } else if (key === "r") {
-    event.preventDefault();
-    toggleRecording();
-  } else if (key === "e") {
-    event.preventDefault();
-    toggleEffects({ enabled: !state.effects.enabled });
-  } else if (key === "m") {
-    event.preventDefault();
-    toggleEffects({ mirror: !state.effects.mirror });
-  } else if (key === "f") {
-    event.preventDefault();
-    $("btn-fullscreen").click();
-  }
+  if (key >= "1" && key <= "7") return setView(VIEW_KEYS[Number(key) - 1]);
+  if (key === "s") return (event.preventDefault(), takeSnapshot());
+  if (key === "r") return (event.preventDefault(), toggleRecording());
+  if (key === "e") return (event.preventDefault(), toggleEffects({ enabled: !state.effects?.enabled }));
+  if (key === "m") return (event.preventDefault(), toggleEffects({ mirror: !state.effects?.mirror }));
+  if (key === "p") return (event.preventDefault(), nextLook());
+  if (key === "c") return (event.preventDefault(), setCoach(!state.coach));
+  if (key === "f") return (event.preventDefault(), $("btn-fullscreen").click());
 });
 
 // ---------- start ----------
+setGrid(state.grid);
+setCoach(state.coach);
+
 const initial = window.location.hash.replace("#", "");
-setView(VIEWS[initial] ? initial : "home");
+setView(VIEWS[initial] ? initial : "studio");
 
-// Do not probe cameras on load: the live capture owns the device. The scan
-// runs when the Camera page is opened, or when Scan devices is pressed.
-loadSettings().then(loadRecent);
-
+loadSettings().then(loadRoost);
 refreshStatus();
 setInterval(refreshStatus, 1000);
+setInterval(pollPerch, 220);
+setInterval(() => {
+  if (state.view === "studio" && !document.hidden) loadRoost();
+}, 10000);

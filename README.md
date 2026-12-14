@@ -1,8 +1,13 @@
-# HootCam Studio 2.0
+# HootCam 2.1 — Night Studio
 
 A local webcam studio for Windows, Linux and macOS. It shows a live picture
 with face boxes and pose landmarks, applies colour effects, saves photos and
 videos, and keeps the camera running while you move between pages.
+
+HootCam has its own idea of what a camera app is: a quiet night studio. It
+watches the room light, dresses the picture in named styles it calls
+*plumage*, coaches how you sit in the frame, and keeps a short visual memory of
+the session that it calls the *roost*.
 
 Everything runs on the CPU with OpenCV and MediaPipe 0.10.21. There is no
 PyTorch, no CUDA and no cloud service, so an Intel UHD 620 laptop is enough.
@@ -69,18 +74,24 @@ repeats when it ends.
 
 ## The studio
 
-- **Home**: live numbers, the three studio tools, the newest captures and the
-  keyboard shortcuts.
+- **Studio**: live numbers, the room light, the roost film strip with its light
+  history, the three tools and the keyboard shortcuts.
+- **Plumage**: seven named looks (Bare, Late Light, Newsprint, Ember, Fog,
+  Noir, Signal). Each one carries tone, optics and texture together, and it
+  arrives over about half a second instead of jumping. A Tailor section holds
+  the individual controls: brightness, contrast, saturation, temperature,
+  shadow lift, vignette, grain, blur, sharpening, monochrome and sepia. Moving
+  a slider marks the look as Custom.
+- **Perch**: a quiet framing coach. It follows the largest face, draws a soft
+  ring and one short hint at a time, and can show third lines. The detection
+  toggles live on the same page.
+- **Roost**: part of the Studio page. Every five seconds HootCam keeps one
+  frame and the room light; the strip holds the last 72 frames of the session
+  in memory. Open a frame to see it full size, then keep it as a photo.
 - **Camera**: device list, resolution, frame rate, a restart button and a
   reconnect button. The server checks every value before it restarts the
   camera. A failed camera shows the reason and a "Use test pattern" button,
   and the server retries on its own every few seconds.
-- **Effects**: brightness, contrast, saturation, temperature, blur,
-  sharpening, grayscale, sepia and mirror, with seven presets and a reset.
-  Every effect changes the live picture, the snapshot and the recording.
-- **Tracking**: face boxes, pose landmarks, face mesh landmarks, a confidence
-  slider and a fast or full pose model. Tracking can be switched off to save
-  CPU; effects keep working.
 - **Gallery**: photos and recordings with thumbnails, file size, date, size in
   pixels and length. A recording plays in the page. Delete asks first. "Show
   in folder" opens the file in the system file manager.
@@ -99,8 +110,10 @@ does not stop or restart the stream. One capture thread serves every viewer.
 | `1` to `7` | Switch page |
 | `S` | Save a snapshot |
 | `R` | Start or stop recording |
+| `P` | Next plumage |
 | `E` | Effects on or off |
 | `M` | Mirror the picture |
+| `C` | Coach on or off |
 | `F` | Full screen preview |
 
 ## Recordings
@@ -160,7 +173,12 @@ and `HOOTCAM_FPS=15`.
 | `/api/settings` | Camera, effects, tracking, appearance, storage, performance |
 | `/api/devices` | Camera indexes 0–4 and whether each gives frames |
 | `POST /api/camera` | Change source, resolution or frame rate. Restarts the camera |
-| `POST /api/effects` | Change one or more effect values |
+| `POST /api/effects` | Change one or more effect values, or `{"look": "ember"}` |
+| `GET /api/looks` | The plumages and the current one |
+| `GET /api/perch` | Framing state, one hint, and the face box |
+| `GET /api/roost` | Session frames as metadata (no image bytes) |
+| `GET /api/roost/<id>` | One roost frame (`?full=1` for the full size) |
+| `POST /api/roost/<id>/keep` | Save one roost frame as a photo |
 | `POST /api/tracking` | Change tracking options |
 | `POST /api/preferences` | Change the media folder, idle timeout or appearance |
 | `POST /api/settings/reset` | Restore the default effects, tracking and preferences |
@@ -209,6 +227,10 @@ venv/Scripts/python -m pytest
 ## Known limits
 
 - Video only. A recording has no audio track.
+- The roost is memory only: 72 frames, no disk writes until you keep one, and
+  it starts empty at each launch.
+- The perch ring is drawn by the page from the face box the server detects.
+  It needs a real face to appear; the test pattern has none.
 - Object detection, background replacement and gesture recognition are not
   included: they need model files that are not installed.
 - Camera names come from OpenCV, so they show as Camera 0 to Camera 4.

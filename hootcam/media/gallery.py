@@ -211,6 +211,35 @@ class MediaLibrary:
             "url": "/media/file/{0}".format(name),
         }
 
+    def save_bytes(self, data, prefix="moment", suffix=".jpg", size=None):
+        """Write ready-made image bytes and return the gallery item."""
+        if not data or not self.ensure():
+            return None
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        base = "{0}-{1}".format(prefix, stamp)
+        name = base + suffix
+        counter = 1
+        while (self.folder / name).exists():
+            counter += 1
+            name = "{0}-{1}{2}".format(base, counter, suffix)
+        path = self.folder / name
+        try:
+            path.write_bytes(data)
+            stat = path.stat()
+        except OSError:
+            return None
+        item = {
+            "name": name,
+            "kind": "image",
+            "bytes": stat.st_size,
+            "created": _iso(stat.st_mtime),
+            "url": "/media/file/{0}".format(name),
+        }
+        if size and size[0] and size[1]:
+            item["width"] = int(size[0])
+            item["height"] = int(size[1])
+        return item
+
     def recorder(self, size, fps):
         return Recorder(self.folder, size, fps)
 

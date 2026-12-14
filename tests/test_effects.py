@@ -94,6 +94,52 @@ def test_mirror_swaps_left_and_right():
     assert int(result[:, 0].mean()) == 0
 
 
+def test_vignette_darkens_the_corners_more_than_the_centre():
+    effects = default_effects()
+    effects["vignette"] = 80
+    frame = np.full((90, 160, 3), 200, np.uint8)
+    result = EffectRenderer().apply(frame, effects)
+    assert result[45, 80].mean() > result[2, 2].mean()
+    assert result[2, 2].mean() < 200
+
+
+def test_vignette_is_off_by_default():
+    frame = np.full((40, 60, 3), 200, np.uint8)
+    result = EffectRenderer().apply(frame, default_effects())
+    assert int(result[0, 0].mean()) == 200
+
+
+def test_grain_changes_the_frame_but_keeps_its_brightness():
+    effects = default_effects()
+    effects["grain"] = 60
+    frame = np.full((120, 160, 3), 130, np.uint8)
+    result = EffectRenderer().apply(frame, effects)
+    assert not np.array_equal(result, frame)
+    assert abs(float(result.mean()) - 130.0) < 12.0
+
+
+def test_lift_opens_the_shadows_without_blowing_the_highlights():
+    effects = default_effects()
+    effects["lift"] = 80
+    frame = np.zeros((20, 20, 3), np.uint8)
+    frame[:10, :, :] = 20
+    frame[10:, :, :] = 240
+    result = EffectRenderer().apply(frame, effects)
+    assert result[:10].mean() > 20
+    assert abs(float(result[10:].mean()) - 240.0) < 6.0
+
+
+def test_new_texture_values_are_validated():
+    patch, errors = validate_effects({"vignette": 30, "grain": 10, "lift": 12})
+    assert errors == []
+    assert patch == {"vignette": 30, "grain": 10, "lift": 12}
+
+    _, errors = validate_effects({"vignette": 500})
+    assert errors
+    _, errors = validate_effects({"grain": -2})
+    assert errors
+
+
 def test_disabled_effects_leave_the_frame_alone():
     effects = default_effects()
     effects["enabled"] = False
