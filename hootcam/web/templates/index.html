@@ -3,108 +3,168 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>HootCam</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #10141a;
-      --panel: #1a2029;
-      --text: #e8eef7;
-      --muted: #9aa8ba;
-      --accent: #4fd1c5;
-      --danger: #ff7b72;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      display: flex;
-      justify-content: center;
-      padding: 24px;
-    }
-    main { width: min(100%, 960px); }
-    header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-    h1 { margin: 0; font-size: 1.6rem; letter-spacing: 0.02em; }
-    .tagline { margin: 0; color: var(--muted); font-size: 0.95rem; }
-    .stage {
-      margin-top: 16px;
-      background: #000;
-      border: 1px solid #263040;
-      border-radius: 12px;
-      overflow: hidden;
-      aspect-ratio: 16 / 9;
-      display: grid;
-      place-items: center;
-    }
-    #stream { width: 100%; height: 100%; object-fit: contain; display: block; }
-    .notice {
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: rgba(255, 123, 114, 0.12);
-      border: 1px solid rgba(255, 123, 114, 0.45);
-      color: var(--danger);
-      font-size: 0.95rem;
-    }
-    .controls { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-    button {
-      font: inherit;
-      color: var(--text);
-      background: var(--panel);
-      border: 1px solid #2c394b;
-      border-radius: 9px;
-      padding: 9px 14px;
-      cursor: pointer;
-    }
-    button:hover { border-color: var(--accent); }
-    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .stats {
-      margin: 18px 0 0;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 10px;
-    }
-    .stats div {
-      background: var(--panel);
-      border: 1px solid #263040;
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-    dt { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; }
-    dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; }
-    #pip-video { display: none; }
-  </style>
+  <title>HootCam Studio</title>
+  <link rel="stylesheet" href="/static/studio.css">
 </head>
 <body>
-  <main>
-    <header>
-      <h1>HootCam</h1>
-      <p class="tagline">Live webcam with face boxes and pose landmarks.</p>
-    </header>
+  <div class="app">
+    <aside class="nav">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">HootCam<em>Studio</em></span>
+      </div>
+      <nav class="nav-list" aria-label="Sections">
+        <button type="button" class="nav-item" data-section="home" aria-current="page">Home</button>
+        <button type="button" class="nav-item" data-section="camera">Camera</button>
+        <button type="button" class="nav-item" data-section="effects">Effects</button>
+        <button type="button" class="nav-item" data-section="tracking">Tracking</button>
+        <button type="button" class="nav-item" data-section="ai">AI</button>
+        <button type="button" class="nav-item" data-section="gallery">Gallery</button>
+        <button type="button" class="nav-item" data-section="settings">Settings</button>
+      </nav>
+      <div class="conn">
+        <span class="conn-dot" id="conn-dot" aria-hidden="true"></span>
+        <span id="conn-text">Connecting…</span>
+      </div>
+    </aside>
 
-    <section class="stage">
-      <img id="stream" src="/video" alt="Live camera stream with detection overlay">
-    </section>
+    <main class="workspace">
+      <header class="topbar">
+        <div class="titles">
+          <p class="eyebrow">HootCam 2.0</p>
+          <h1 id="section-title">Home</h1>
+        </div>
+        <div class="chips">
+          <span class="chip" id="chip-camera">starting</span>
+          <span class="chip" id="chip-fps">-- fps</span>
+          <span class="chip" id="chip-res">--</span>
+        </div>
+      </header>
 
-    <div id="notice" class="notice" role="status" hidden></div>
+      <section class="stage" aria-label="Live camera preview">
+        <img id="stream" src="/video" alt="Live camera preview with face and pose overlays">
+        <span class="badge" id="badge">starting</span>
+        <div class="veil" id="veil">
+          <div class="spinner" aria-hidden="true"></div>
+          <p id="veil-text">Starting camera…</p>
+          <button type="button" id="veil-action" class="button" hidden>Use test pattern</button>
+        </div>
+      </section>
 
-    <section class="controls">
-      <button id="pip" type="button">Picture-in-Picture</button>
-      <button id="reload" type="button">Reload stream</button>
-    </section>
+      <div class="strip">
+        <div><span>Faces</span><strong id="stat-faces">--</strong></div>
+        <div><span>Pose</span><strong id="stat-pose">--</strong></div>
+        <div><span>Viewers</span><strong id="stat-viewers">--</strong></div>
+        <div><span>Source</span><strong id="stat-source">--</strong></div>
+      </div>
 
-    <dl class="stats">
-      <div><dt>Camera</dt><dd id="stat-camera">starting</dd></div>
-      <div><dt>Frame rate</dt><dd id="stat-fps">--</dd></div>
-      <div><dt>Faces</dt><dd id="stat-faces">--</dd></div>
-      <div><dt>Pose</dt><dd id="stat-pose">--</dd></div>
-    </dl>
+      <div class="notice" id="notice" role="status" hidden></div>
+    </main>
 
-    <video id="pip-video" playsinline muted></video>
-  </main>
+    <aside class="inspector" aria-label="Properties">
+      <section class="panel" id="panel-home">
+        <h2>Live performance</h2>
+        <dl class="metrics">
+          <div><dt>Capture</dt><dd id="perf-capture">--</dd></div>
+          <div><dt>Detection</dt><dd id="perf-detect">--</dd></div>
+          <div><dt>Frame time</dt><dd id="perf-frame">--</dd></div>
+          <div><dt>Late frames</dt><dd id="perf-late">--</dd></div>
+          <div><dt>Dropped (est.)</dt><dd id="perf-dropped">--</dd></div>
+          <div><dt>CPU</dt><dd id="perf-cpu">--</dd></div>
+        </dl>
+        <div class="button-row">
+          <button type="button" id="reload" class="button">Reload stream</button>
+          <button type="button" id="pip" class="button">Picture-in-Picture</button>
+        </div>
+        <p class="hint">Dropped frames are an estimate: the camera driver keeps its own buffer.</p>
+      </section>
+
+      <section class="panel" id="panel-camera" hidden>
+        <h2>Camera</h2>
+        <label class="field">
+          <span>Device</span>
+          <select id="camera-source"></select>
+        </label>
+        <button type="button" id="scan-devices" class="button ghost">Scan devices</button>
+
+        <label class="field">
+          <span>Resolution</span>
+          <select id="camera-resolution"></select>
+        </label>
+
+        <label class="field">
+          <span>Frame rate</span>
+          <input id="camera-fps" type="number" step="1" min="5" max="60" inputmode="numeric">
+        </label>
+
+        <button type="button" id="apply-camera" class="button primary">Apply and restart camera</button>
+        <div class="errors" id="camera-errors" role="alert" hidden></div>
+
+        <p class="hint">Face and pose detection run on a 640 px copy, so the frame rate matters more than the picture size. No camera? Choose “Test pattern (no camera)”.</p>
+      </section>
+
+      <section class="panel placeholder" id="panel-effects" hidden>
+        <h2>Effects</h2>
+        <p class="tag">Not built yet</p>
+        <ul>
+          <li>Colour filters and adjustments</li>
+          <li>Background blur and replacement</li>
+          <li>Text, clock and logo overlays</li>
+          <li>Saved presets</li>
+        </ul>
+        <p class="hint">Nothing on this page changes the camera.</p>
+      </section>
+
+      <section class="panel placeholder" id="panel-tracking" hidden>
+        <h2>Tracking</h2>
+        <p class="tag">Not built yet</p>
+        <ul>
+          <li>Face boxes with stable IDs</li>
+          <li>Facial landmarks</li>
+          <li>Pose settings and hand landmarks</li>
+          <li>Gesture recognition</li>
+        </ul>
+        <p class="hint">Face detection and pose already run and show in the preview. Their controls come in a later stage.</p>
+      </section>
+
+      <section class="panel placeholder" id="panel-ai" hidden>
+        <h2>AI</h2>
+        <p class="tag">Not built yet</p>
+        <ul>
+          <li>Object detection</li>
+          <li>Background removal in higher quality</li>
+          <li>Scene advice and auto framing</li>
+        </ul>
+        <p class="hint">These features need model files. Nothing downloads until you allow it.</p>
+      </section>
+
+      <section class="panel placeholder" id="panel-gallery" hidden>
+        <h2>Gallery</h2>
+        <p class="tag">Not built yet</p>
+        <ul>
+          <li>Video recording</li>
+          <li>Snapshots</li>
+          <li>Playback and file management</li>
+        </ul>
+        <p class="hint">Recording is not available in this version.</p>
+      </section>
+
+      <section class="panel" id="panel-settings" hidden>
+        <h2>Server</h2>
+        <dl class="rows">
+          <div><dt>Camera source</dt><dd id="settings-source">--</dd></div>
+          <div><dt>Resolution</dt><dd id="settings-resolution">--</dd></div>
+          <div><dt>Frame rate</dt><dd id="settings-fps">--</dd></div>
+          <div><dt>Media folder</dt><dd id="settings-media">--</dd></div>
+          <div><dt>Address</dt><dd id="settings-host">--</dd></div>
+          <div><dt>Allowed sizes</dt><dd id="settings-limits">--</dd></div>
+        </dl>
+        <p class="hint">These values are read only. Change them with environment variables or from the Camera panel.</p>
+      </section>
+    </aside>
+  </div>
+
+  <video id="pip-video" playsinline muted hidden></video>
   <script type="module" src="/static/app.js"></script>
 </body>
 </html>

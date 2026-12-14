@@ -11,6 +11,47 @@ def test_index_page_renders(client):
     body = response.get_data(as_text=True)
     assert "HootCam" in body
     assert "/static/app.js" in body
+    assert "/static/studio.css" in body
+
+
+def test_page_has_every_section(client):
+    body = client.get("/").get_data(as_text=True)
+    for section in ("home", "camera", "effects", "tracking", "ai", "gallery", "settings"):
+        assert f'data-section="{section}"' in body
+        assert f'id="panel-{section}"' in body
+
+
+def test_page_has_the_working_controls(client):
+    body = client.get("/").get_data(as_text=True)
+    for element_id in (
+        "stream",
+        "camera-source",
+        "camera-resolution",
+        "camera-fps",
+        "apply-camera",
+        "scan-devices",
+        "camera-errors",
+        "perf-capture",
+        "perf-detect",
+        "perf-frame",
+        "perf-late",
+        "perf-dropped",
+        "perf-cpu",
+        "veil",
+        "veil-action",
+    ):
+        assert f'id="{element_id}"' in body
+
+
+def test_placeholder_sections_say_they_are_not_built(client):
+    body = client.get("/").get_data(as_text=True)
+    assert body.count("Not built yet") >= 4
+
+
+def test_stylesheet_is_served(client):
+    response = client.get("/static/studio.css")
+    assert response.status_code == 200
+    assert "--accent" in response.get_data(as_text=True)
 
 
 def test_static_script_is_served(client):

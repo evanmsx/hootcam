@@ -110,6 +110,25 @@ capture size mainly saves encoding time. On a slow laptop, try
 | `/video` | JPEG stream (MJPEG) with the detection overlay |
 | `/video_feed` | The same stream, kept for old links |
 | `/status` | JSON: camera state, face count, pose found, error, performance |
+| `/api/settings` | Current camera settings and the allowed values |
+| `/api/devices` | Camera indexes 0–4 and whether each gives frames |
+| `POST /api/camera` | Change source, resolution or frame rate. The camera restarts |
+
+## Studio interface
+
+The page has a left navigation, a live preview in the middle and a properties
+panel on the right.
+
+- **Home**: live numbers and the stream buttons.
+- **Camera**: device list, resolution, frame rate, and an apply button. The
+  server checks every value before it restarts the camera. A camera that gives
+  no frames shows a clear message and a “Use test pattern” button.
+- **Settings**: read-only server facts.
+- **Effects, Tracking, AI, Gallery**: marked “Not built yet”. They hold no
+  working controls.
+
+The layout fits a 1366×768 laptop. Below 1180 px wide the properties panel
+moves under the preview. Below 820 px the navigation becomes a top bar.
 
 ## Performance numbers
 
