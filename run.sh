@@ -1,11 +1,15 @@
-#!/bin/bash
-# Script to activate virtual environment and run Flask app
+#!/usr/bin/env bash
+# Start the HootCam server.
+set -euo pipefail
 
-# Navigate to the project directory
-cd $(dirname "$0")
+cd "$(dirname "$0")"
 
-# Activate virtual environment
+if [ ! -f venv/bin/activate ]; then
+    echo "Error: venv is missing. Run ./install.sh first." >&2
+    exit 1
+fi
+
+# shellcheck disable=SC1091
 source venv/bin/activate
 
-# Run Flask app
-flask run
+exec python app.py

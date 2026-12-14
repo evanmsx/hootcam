@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.env
+
+# MediaPipe model files and local test clips
+*.task
+*.tflite
+
+# OS noise
+.DS_Store
+Thumbs.db
