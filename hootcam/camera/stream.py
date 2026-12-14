@@ -1,11 +1,11 @@
 """One capture thread that shares JPEG frames with every viewer."""
 
-import collections
 import threading
 import time
 
 import cv2
 
+from ..processing.metrics import PerformanceMonitor
 from .source import open_source
 
 
@@ -17,7 +17,7 @@ class CameraStream:
     """
 
     def __init__(self, source, pipeline, width, height, fps, jpeg_quality,
-                 max_failures=30):
+                 max_failures=30, monitor=None):
         self.source = source
         self.pipeline = pipeline
         self.width = width
@@ -25,9 +25,12 @@ class CameraStream:
         self.fps = fps
         self.jpeg_quality = jpeg_quality
         self.max_failures = max_failures
+        self.monitor = monitor or PerformanceMonitor()
 
         self._capture = None
         self._kind = "camera"
+        self._size = (width, height)
+        self._source_fps = float(fps or 0)
         self._thread = None
         self._stop = threading.Event()
         self._condition = threading.Condition()
@@ -35,8 +38,7 @@ class CameraStream:
         self._frame_id = 0
         self._error = None
         self._stats = {"faces": 0, "pose": False}
-        self._fps = 0.0
-        self._frame_times = collections.deque(maxlen=20)
+        self._viewers = 0
 
     # -- lifecycle ---------------------------------------------------------
     def start(self):
@@ -47,11 +49,31 @@ class CameraStream:
         if self._capture is None:
             self._set_error(error)
             return False
+        self._size = self._read_size()
+        self._source_fps = self._read_source_fps()
         self._thread = threading.Thread(
             target=self._run, name="hootcam-camera", daemon=True
         )
         self._thread.start()
         return True
+
+    def _read_size(self):
+        """Return the size the device really gives us, not the one we asked for."""
+        try:
+            width = int(self._capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+            height = int(self._capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+        except Exception:
+            width = height = 0
+        if width > 0 and height > 0:
+            return (width, height)
+        return (self.width, self.height)
+
+    def _read_source_fps(self):
+        try:
+            value = float(self._capture.get(cv2.CAP_PROP_FPS) or 0)
+        except Exception:
+            value = 0.0
+        return value if value > 0 else float(self.fps or 0)
 
     def _run(self):
         frame_interval = 1.0 / max(1, int(self.fps or 24))
@@ -77,6 +99,7 @@ class CameraStream:
                         time.sleep(0.1)
                         continue
                     failures = 0
+                    self.monitor.record_capture()
 
                     frame, stats = self.pipeline.process(frame)
                     encoded, jpeg = cv2.imencode(
@@ -86,18 +109,13 @@ class CameraStream:
                     )
                     if not encoded:
                         continue
+                    duration = time.perf_counter() - started
+                    self.monitor.record_frame(duration, frame_interval)
 
                     with self._condition:
                         self._jpeg = jpeg.tobytes()
                         self._frame_id += 1
                         self._stats = stats
-                        self._frame_times.append(started)
-                        if len(self._frame_times) > 1:
-                            span = self._frame_times[-1] - self._frame_times[0]
-                            if span > 0:
-                                self._fps = round(
-                                    (len(self._frame_times) - 1) / span, 1
-                                )
                         self._condition.notify_all()
 
                     remaining = frame_interval - (time.perf_counter() - started)
@@ -133,7 +151,13 @@ class CameraStream:
         with self._condition:
             return self._error
 
+    @property
+    def viewers(self):
+        with self._condition:
+            return self._viewers
+
     def status(self):
+        performance = self.monitor.snapshot(self._source_fps)
         with self._condition:
             return {
                 "running": bool(
@@ -141,38 +165,46 @@ class CameraStream:
                     and self._thread.is_alive()
                     and not self._error
                 ),
-                "fps": self._fps,
+                "fps": performance["detection_fps"],
                 "faces": self._stats["faces"],
                 "pose": self._stats["pose"],
                 "error": self._error,
                 "source": str(self.source),
                 "source_kind": self._kind,
-                "resolution": [self.width, self.height],
+                "resolution": list(self._size),
+                "viewers": self._viewers,
+                "performance": performance,
             }
 
     # -- streaming ---------------------------------------------------------
     def frames(self):
         """Yield JPEG frames as an MJPEG stream body."""
+        with self._condition:
+            self._viewers += 1
         last_id = -1
-        while not self._stop.is_set():
-            with self._condition:
-                self._condition.wait_for(
-                    lambda: self._frame_id != last_id
-                    or self._error
-                    or self._stop.is_set(),
-                    timeout=5.0,
-                )
-                if self._stop.is_set():
-                    return
-                if self._error:
-                    return
-                if self._jpeg is None or self._frame_id == last_id:
-                    continue
-                last_id = self._frame_id
-                jpeg = self._jpeg
+        try:
+            while not self._stop.is_set():
+                with self._condition:
+                    self._condition.wait_for(
+                        lambda: self._frame_id != last_id
+                        or self._error
+                        or self._stop.is_set(),
+                        timeout=5.0,
+                    )
+                    if self._stop.is_set():
+                        return
+                    if self._error:
+                        return
+                    if self._jpeg is None or self._frame_id == last_id:
+                        continue
+                    last_id = self._frame_id
+                    jpeg = self._jpeg
 
-            header = (
-                b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n"
-                % len(jpeg)
-            )
-            yield header + jpeg + b"\r\n"
+                header = (
+                    b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n"
+                    % len(jpeg)
+                )
+                yield header + jpeg + b"\r\n"
+        finally:
+            with self._condition:
+                self._viewers -= 1

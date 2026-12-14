@@ -92,6 +92,7 @@ Change these environment variables. The defaults work on a normal laptop.
 | `HOOTCAM_JPEG_QUALITY` | `80` | Stream image quality, 1 to 100 |
 | `HOOTCAM_CONFIDENCE` | `0.5` | Minimum detection confidence, 0 to 1 |
 | `HOOTCAM_MEDIA_DIR` | `Videos\HootCam` | Folder for recordings and snapshots |
+| `HOOTCAM_IDLE_TIMEOUT` | `15` | Stop the camera after this many seconds with no viewer. `0` keeps it on |
 | `HOOTCAM_DEBUG` | off | Set to `1` for Flask debug mode |
 | `HOOTCAM_SECRET_KEY` | `dev-only-change-me` | Flask secret key |
 
@@ -108,7 +109,26 @@ capture size mainly saves encoding time. On a slow laptop, try
 | `/` | Browser page |
 | `/video` | JPEG stream (MJPEG) with the detection overlay |
 | `/video_feed` | The same stream, kept for old links |
-| `/status` | JSON: camera state, frame rate, face count, pose found, error |
+| `/status` | JSON: camera state, face count, pose found, error, performance |
+
+## Performance numbers
+
+`/status` has a `performance` object. All values are measured, except
+`dropped_fps`, which is an estimate.
+
+| Field | Meaning |
+| --- | --- |
+| `capture_fps` | Frames read from the camera each second |
+| `detection_fps` | Frames fully processed and sent each second |
+| `frame_ms` | Average time to detect and encode one frame |
+| `source_fps` | Frame rate the camera reports |
+| `dropped_fps` | Estimate of source frames that did not reach the page |
+| `late_frames` | Frames slower than the target frame rate, so the picture stutters |
+| `frames` | Frames processed since the camera started |
+| `cpu_percent` | CPU used by the app, as a percentage of one core |
+
+On Windows, HootCam asks the camera for MJPG at the chosen size and keeps a
+one-frame buffer, to cut latency. Not every driver obeys these settings.
 
 ## Troubleshooting
 
@@ -117,8 +137,9 @@ capture size mainly saves encoding time. On a slow laptop, try
   `HOOTCAM_CAMERA=1`. Then reload the page.
 - **No picture after starting**: open <http://localhost:5000>, not the `https`
   address. Check the terminal for a printed error.
-- **Slow or jumpy video**: lower `RESOLUTION` and `TARGET_FPS` in `config.py`.
-  Run only one browser tab with the stream.
+- **Slow or jumpy video**: open `/status` and read `frame_ms`, `late_frames`
+  and `cpu_percent`. Then try `HOOTCAM_RESOLUTION=960x540` and
+  `HOOTCAM_FPS=15`. Run only one browser tab with the stream.
 - **Linux server with no display**: OpenCV needs two system libraries. Run
   `sudo apt install libgl1 libglib2.0-0`. A normal desktop does not need this.
 - **Install fails on Python 3.13**: use Python 3.12.

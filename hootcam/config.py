@@ -79,6 +79,9 @@ def load_config(env=None):
         "TARGET_FPS": _int(env, "HOOTCAM_FPS", DEFAULT_TARGET_FPS),
         "JPEG_QUALITY": _int(env, "HOOTCAM_JPEG_QUALITY", DEFAULT_JPEG_QUALITY),
         "MAX_READ_FAILURES": 30,
+        # Stop the camera this many seconds after the last viewer leaves.
+        # 0 keeps it on until the app stops.
+        "IDLE_TIMEOUT": _int(env, "HOOTCAM_IDLE_TIMEOUT", 15, minimum=0),
         "DETECTION_CONFIDENCE": _float(env, "HOOTCAM_CONFIDENCE", 0.5),
         "DETECTION_MAX_SIDE": DEFAULT_DETECTION_MAX_SIDE,
         "MEDIA_DIR": str(default_media_dir(env)),

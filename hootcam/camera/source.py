@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 SYNTHETIC = "synthetic"
+IS_WINDOWS = os.name == "nt"
 
 
 class SyntheticSource:
@@ -24,6 +25,15 @@ class SyntheticSource:
 
     def isOpened(self):
         return not self._released
+
+    def get(self, prop):
+        if prop == cv2.CAP_PROP_FRAME_WIDTH:
+            return float(self.width)
+        if prop == cv2.CAP_PROP_FRAME_HEIGHT:
+            return float(self.height)
+        if prop == cv2.CAP_PROP_FPS:
+            return float(self.fps)
+        return 0.0
 
     def read(self):
         if self._released:
@@ -76,6 +86,26 @@ def _camera_candidates(index):
     return [(index, backend), (index, None)]
 
 
+def configure_capture(capture, width, height, fps):
+    """Ask the device for MJPG, the wanted size, the frame rate and a small buffer.
+
+    Most USB webcams only give 720p at full speed in MJPG. Without it, Windows
+    falls back to uncompressed YUY2 and the frame rate drops.
+    """
+    if IS_WINDOWS:
+        capture.set(
+            cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG")
+        )
+    if width and height:
+        capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+    if fps:
+        capture.set(cv2.CAP_PROP_FPS, fps)
+    # Keep only the newest frame in the driver buffer, to cut latency.
+    capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    return capture
+
+
 def open_source(source, width, height, fps):
     """Return (reader, kind, error). kind is camera, file or synthetic."""
     text = str(source).strip()
@@ -92,11 +122,7 @@ def open_source(source, width, height, fps):
                 else cv2.VideoCapture(candidate, backend)
             )
             if capture.isOpened():
-                if width and height:
-                    capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-                    capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-                if fps:
-                    capture.set(cv2.CAP_PROP_FPS, fps)
+                configure_capture(capture, width, height, fps)
                 return capture, "camera", None
             capture.release()
         return None, "camera", (

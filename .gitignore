@@ -17,6 +17,9 @@ htmlcov/
 # Recordings and snapshots, if HOOTCAM_MEDIA_DIR points inside the project
 data/
 
+# Local test screenshot, kept for reference
+/ui-preview.png
+
 # OS noise
 .DS_Store
 Thumbs.db

@@ -10,6 +10,10 @@ from hootcam import create_app
 class StubPipeline:
     """Stand-in for the detection pipeline: no MediaPipe, no CPU cost."""
 
+    def __init__(self, confidence=0.5, max_side=640):
+        self.confidence = confidence
+        self.max_side = max_side
+
     def __enter__(self):
         return self
 
@@ -91,6 +95,7 @@ def app(tmp_path):
             "CAMERA_SOURCE": "synthetic",
             "RESOLUTION": (320, 240),
             "TARGET_FPS": 10,
+            "IDLE_TIMEOUT": 0,
             "MEDIA_DIR": str(tmp_path),
         }
     )

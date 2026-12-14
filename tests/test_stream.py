@@ -45,6 +45,55 @@ def test_stream_synthetic_source_needs_no_camera(stub_pipeline):
         status = _wait_for_frames(stream)
         assert status["running"] is True
         assert status["source_kind"] == "synthetic"
+        assert status["resolution"] == [320, 240]
+    finally:
+        stream.close()
+
+
+def test_stream_reports_real_frame_size_from_the_device(stub_pipeline):
+    stream = CameraStream("synthetic", stub_pipeline, 640, 480, 15, 80)
+    try:
+        stream.start()
+        assert stream.status()["resolution"] == [640, 480]
+    finally:
+        stream.close()
+
+
+def test_stream_counts_viewers(stub_pipeline):
+    stream = CameraStream("synthetic", stub_pipeline, 160, 120, 15, 80)
+    try:
+        stream.start()
+        frames = stream.frames()
+        assert next(frames)
+        assert stream.viewers == 1
+
+        frames.close()
+        assert stream.viewers == 0
+    finally:
+        stream.close()
+
+
+def test_stream_reports_performance_numbers(stub_pipeline):
+    stream = CameraStream("synthetic", stub_pipeline, 160, 120, 15, 80)
+    try:
+        stream.start()
+        time.sleep(0.3)
+        status = stream.status()
+        performance = status["performance"]
+        for key in (
+            "capture_fps",
+            "detection_fps",
+            "frame_ms",
+            "source_fps",
+            "dropped_fps",
+            "late_frames",
+            "frames",
+            "cpu_percent",
+        ):
+            assert key in performance
+        assert performance["frames"] > 0
+        assert status["fps"] > 0
+        assert status["resolution"] == [160, 120]
     finally:
         stream.close()
 
