@@ -4,9 +4,18 @@ __pycache__/
 venv/
 .env
 
+# Test and tool output
+.pytest_cache/
+.coverage
+htmlcov/
+
 # MediaPipe model files and local test clips
 *.task
 *.tflite
+*.avi
+
+# Recordings and snapshots, if HOOTCAM_MEDIA_DIR points inside the project
+data/
 
 # OS noise
 .DS_Store
